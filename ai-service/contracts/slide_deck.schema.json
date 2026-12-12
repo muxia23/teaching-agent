@@ -1,0 +1,132 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "SlideDeck.v3"
+    },
+    "lesson_id": {
+      "type": "string"
+    },
+    "lesson_version": {
+      "type": "integer"
+    },
+    "language": {
+      "const": "en"
+    },
+    "slides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slide_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "layout_hint": {
+            "enum": [
+              "title",
+              "title_body",
+              "two_column",
+              "table",
+              "code",
+              "diagram"
+            ]
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "bullets"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "object_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "visual_brief": {
+            "type": "string"
+          },
+          "answer_display": {
+            "const": "none"
+          }
+        },
+        "required": [
+          "slide_id",
+          "title",
+          "purpose",
+          "layout_hint",
+          "blocks",
+          "object_ids",
+          "evidence_ids",
+          "visual_brief",
+          "answer_display"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "private_teacher_notes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "lesson_id",
+    "lesson_version",
+    "language",
+    "slides",
+    "private_teacher_notes"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

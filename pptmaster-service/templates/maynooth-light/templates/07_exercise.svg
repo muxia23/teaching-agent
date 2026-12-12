@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"
+  data-pptx-master="maynooth_content_master" data-pptx-master-name="Maynooth Content"
+  data-pptx-layout="exercise" data-pptx-layout-name="Exercise" font-family="Calibri, Arial, sans-serif">
+  <rect id="content-bg" x="0" y="0" width="1280" height="720" fill="#FFFFFF" data-pptx-layer="master" data-pptx-editable="false"/>
+  <text id="content-footer-wordmark" x="640" y="692" fill="#5B6B7F" font-size="12" font-weight="bold" letter-spacing="2" text-anchor="middle" data-pptx-layer="master" data-pptx-editable="false">MAYNOOTH UNIVERSITY</text>
+  <rect id="exercise-panel" x="72" y="140" width="1136" height="500" rx="16" fill="#EEF3F9" data-pptx-layer="layout" data-pptx-editable="false"/>
+  <rect id="exercise-tag" x="104" y="168" width="132" height="36" rx="18" fill="#DCE7F3" data-pptx-layer="layout" data-pptx-editable="false"/>
+  <text id="exercise-tag-label" x="170" y="192" fill="#24476F" font-size="18" font-weight="bold" text-anchor="middle" data-pptx-layer="layout" data-pptx-editable="false">Exercise</text>
+  <g id="content-title-slot" data-pptx-placeholder="title" data-pptx-bounds="72 40 1136 64">
+    <text id="content-title-carrier" data-pptx-carrier="true" x="72" y="88" fill="#24476F" font-size="40" font-weight="bold">{{PAGE_TITLE}}</text>
+  </g>
+  <g id="exercise-body-slot" data-pptx-placeholder="object" data-pptx-idx="1" data-pptx-bounds="104 224 1072 392">
+    <text id="exercise-body-carrier" data-pptx-carrier="true" x="104" y="264" fill="#1F2933" font-size="28">{{EXERCISE_CONTENT}}</text>
+  </g>
+  <g id="content-footer-slot" data-pptx-placeholder="footer" data-pptx-idx="10" data-pptx-bounds="72 674 420 28">
+    <text id="content-footer-carrier" data-pptx-carrier="true" x="72" y="692" fill="#5B6B7F" font-size="14">{{COURSE_FOOTER}}</text>
+  </g>
+  <g id="content-num-slot" data-pptx-placeholder="slide-number" data-pptx-idx="11" data-pptx-bounds="1088 674 120 28">
+    <text id="content-num-carrier" data-pptx-carrier="true" x="1208" y="692" fill="#24476F" font-size="14" font-weight="bold" text-anchor="end">{{PAGE_NUM}}</text>
+  </g>
+</svg>

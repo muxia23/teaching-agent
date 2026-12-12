@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+export SPRING_PROFILES_ACTIVE="${SPRING_PROFILES_ACTIVE:-demo}"
+export OBJECT_STORAGE_PROVIDER="${OBJECT_STORAGE_PROVIDER:-stub}"
+export SEARCH_PROVIDER="${SEARCH_PROVIDER:-stub}"
+export PARSE_ENGINE_PROVIDER="${PARSE_ENGINE_PROVIDER:-stub}"
+export PARSE_DEMO_FALLBACK_ENABLED="${PARSE_DEMO_FALLBACK_ENABLED:-true}"
+export PARSE_DEMO_FALLBACK_DELAY_MS="${PARSE_DEMO_FALLBACK_DELAY_MS:-1800}"
+export PDF_EXTRACTOR_PROVIDER="${PDF_EXTRACTOR_PROVIDER:-stub}"
+export GENERATION_ENGINE_PROVIDER="${GENERATION_ENGINE_PROVIDER:-stub}"
+export GENERATION_CREATE_DISABLED="${GENERATION_CREATE_DISABLED:-true}"
+export COURSEWARE_RENDERER_PROVIDER="${COURSEWARE_RENDERER_PROVIDER:-stub}"
+export SESSION_STORE="${SESSION_STORE:-memory}"
+
+cat <<EOF
+[demo] Starting Teaching Agent backend
+[demo] SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE}
+[demo] Providers:
+  object-storage=${OBJECT_STORAGE_PROVIDER}
+  search=${SEARCH_PROVIDER}
+  parse-engine=${PARSE_ENGINE_PROVIDER}
+  pdf-extractor=${PDF_EXTRACTOR_PROVIDER}
+  generation-engine=${GENERATION_ENGINE_PROVIDER}
+  generation-create-disabled=${GENERATION_CREATE_DISABLED}
+  courseware-renderer=${COURSEWARE_RENDERER_PROVIDER}
+  pptmaster=${PPTMASTER_BASE_URL:-not used (stub)}
+  session-store=${SESSION_STORE}
+EOF
+
+cd "${ROOT_DIR}"
+exec ./mvnw spring-boot:run "$@"

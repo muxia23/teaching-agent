@@ -1,0 +1,18 @@
+{
+  "success": true,
+  "slide": {
+    "index": 2,
+    "layout": "content",
+    "title": "The Five Colour Rules",
+    "slots": {
+      "body": {"blocks": [
+        {"type": "bullets", "items": ["Every node is red or black", "The root is black", {"text": "A red node has two black children", "items": ["no two reds in a row"]}]},
+        {"type": "code", "language": "java", "code": "boolean isRed(Node n) { return n != null && n.red; }"}
+      ]}
+    },
+    "notes": "Ask which rule keeps the tree balanced."
+  },
+  "warnings": [],
+  "errorCode": null,
+  "errorMessage": null
+}

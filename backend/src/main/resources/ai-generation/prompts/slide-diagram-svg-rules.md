@@ -1,0 +1,10 @@
+- svg 字段只写图形元素本身，不要写 <svg> 根元素、XML 声明或代码块。
+- 画布坐标为 0 0 760 500（宽 760、高 500），所有坐标必须落在其中，四周留 24 以上的边距。
+- 只能使用 g、rect、circle、ellipse、line、polyline、polygon、path、text、tspan。
+- 禁止 style、class、image、use、defs、marker、filter、mask、clipPath、foreignObject、script、href、渐变。
+- 颜色只能用：#24476F（深蓝，主要形状/连线）、#6F9BCC（浅蓝，次要形状）、#5B6B7F（灰，连线/注释）、#1F2933（正文字）、#DCE7F3（浅底）、#FFFFFF（深色形状上的字）。图示区背景是 #EEF3F9，不要再画背景。
+- 文字用 font-size 20–32，text-anchor="middle" 居中；深色形状上的文字用 #FFFFFF。每个 text 不超过 24 个字符。
+- 文字之间不能重叠：两个标签上下相邻时基线至少相差字号的 1.4 倍，左右相邻时按每字符约 0.5×字号估算宽度并留出间隔；标签不要压在其他标签或形状边线上。排版检查会拒绝文字重叠的图。
+- 箭头用 line 加一个小 polygon 三角形表示。
+- 元素不超过 40 个，结构清晰，留白充足。
+- 所有特殊字符用 XML 实体（&amp; &lt; &gt;），不要用 HTML 实体如 &nbsp;。

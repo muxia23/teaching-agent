@@ -1,0 +1,25 @@
+spring:
+  config:
+    activate:
+      on-profile: deploy
+
+app:
+  flyway:
+    auto-repair-enabled: true
+  providers:
+    object-storage: ${OBJECT_STORAGE_PROVIDER:stub}
+    search: ${SEARCH_PROVIDER:stub}
+    parse-engine: ${PARSE_ENGINE_PROVIDER:router}
+    pdf-extractor: ${PDF_EXTRACTOR_PROVIDER:pdfbox}
+    generation-engine: ${GENERATION_ENGINE_PROVIDER:stub}
+    ai: ${AI_PROVIDER:mock}
+    courseware-renderer: ${COURSEWARE_RENDERER_PROVIDER:stub}
+  session:
+    store: ${SESSION_STORE:redis}
+  auth:
+    demo-user:
+      enabled: ${AUTH_DEMO_USER_ENABLED:${APP_AUTH_DEMO_USER_ENABLED:false}}
+  asr:
+    provider: ${ASR_PROVIDER:stub}
+    realtime:
+      provider: ${ASR_REALTIME_PROVIDER:stub}

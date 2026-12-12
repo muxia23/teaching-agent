@@ -1,0 +1,17 @@
+{
+  "schema_version": "Patch.v1",
+  "base_version": 1,
+  "status": "apply",
+  "operations": [
+    {
+      "op": "replace",
+      "slide_id": "S:concept",
+      "element_id": "E:example",
+      "field": "content",
+      "old_value_hash": "6c9ccecf52fe4bae7fdba2982ccbf826bb062a05318ad5f51c00e9bc39e06549",
+      "value": "Find 8 in [2, 5, 8]."
+    }
+  ],
+  "proposed_operations": [],
+  "blocked_ids": []
+}

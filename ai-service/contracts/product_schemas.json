@@ -1,0 +1,459 @@
+{
+  "Location.v1": {
+    "type": "object",
+    "properties": {
+      "schema_version": {
+        "const": "Location.v1"
+      },
+      "status": {
+        "enum": [
+          "resolved",
+          "needs_clarification"
+        ]
+      },
+      "targets": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "slide_id": {
+              "type": "string"
+            },
+            "element_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "slide_id",
+            "element_id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "candidates": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "slide_id": {
+              "type": "string"
+            },
+            "element_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "slide_id",
+            "element_id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "question": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "schema_version",
+      "status",
+      "targets",
+      "candidates",
+      "question"
+    ],
+    "additionalProperties": false
+  },
+  "Patch.v1": {
+    "type": "object",
+    "properties": {
+      "schema_version": {
+        "const": "Patch.v1"
+      },
+      "base_version": {
+        "type": "integer"
+      },
+      "status": {
+        "enum": [
+          "apply",
+          "requires_unlock"
+        ]
+      },
+      "operations": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "replace"
+            },
+            "slide_id": {
+              "type": "string"
+            },
+            "element_id": {
+              "type": "string"
+            },
+            "field": {
+              "enum": [
+                "content",
+                "style",
+                "order",
+                "visibility"
+              ]
+            },
+            "old_value_hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "value": {}
+          },
+          "required": [
+            "op",
+            "slide_id",
+            "element_id",
+            "field",
+            "old_value_hash",
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "proposed_operations": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "replace"
+            },
+            "slide_id": {
+              "type": "string"
+            },
+            "element_id": {
+              "type": "string"
+            },
+            "field": {
+              "enum": [
+                "content",
+                "style",
+                "order",
+                "visibility"
+              ]
+            },
+            "old_value_hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "value": {}
+          },
+          "required": [
+            "op",
+            "slide_id",
+            "element_id",
+            "field",
+            "old_value_hash",
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "blocked_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "schema_version",
+      "base_version",
+      "status",
+      "operations",
+      "proposed_operations",
+      "blocked_ids"
+    ],
+    "additionalProperties": false
+  },
+  "EvidenceDecision.v1": {
+    "type": "object",
+    "properties": {
+      "schema_version": {
+        "const": "EvidenceDecision.v1"
+      },
+      "status": {
+        "enum": [
+          "supported",
+          "insufficient"
+        ]
+      },
+      "claims": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "claim_id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "evidence_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "support_spans": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "evidence_id": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "type": "integer"
+                  },
+                  "end": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "evidence_id",
+                  "start",
+                  "end"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "claim_id",
+            "text",
+            "evidence_ids",
+            "support_spans"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "missing": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "next_action": {
+        "enum": [
+          "use_cited_statement",
+          "retrieve_within_bound_chapters"
+        ]
+      },
+      "conflict_resolution": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "schema_version",
+      "status",
+      "claims",
+      "missing",
+      "next_action",
+      "conflict_resolution"
+    ],
+    "additionalProperties": false
+  },
+  "PreferenceAction.v1": {
+    "type": "object",
+    "properties": {
+      "schema_version": {
+        "const": "PreferenceAction.v1"
+      },
+      "action": {
+        "enum": [
+          "apply",
+          "propose",
+          "confirm",
+          "decline",
+          "confirm_update",
+          "apply_and_complete_review"
+        ]
+      },
+      "proposal": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "memory_writes": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "effective_preferences": {
+        "type": "object"
+      },
+      "review_updates": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    },
+    "required": [
+      "schema_version",
+      "action",
+      "proposal",
+      "memory_writes",
+      "effective_preferences",
+      "review_updates"
+    ],
+    "additionalProperties": false
+  },
+  "SlideSpec.v1": {
+    "type": "object",
+    "properties": {
+      "schema_version": {
+        "const": "SlideSpec.v1"
+      },
+      "deck_id": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer"
+      },
+      "course_id": {
+        "type": "string"
+      },
+      "language": {
+        "const": "en"
+      },
+      "outline": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "const": true
+          },
+          "topic": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmed",
+          "topic",
+          "objective"
+        ],
+        "additionalProperties": false
+      },
+      "slides": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "slide_id": {
+              "type": "string"
+            },
+            "purpose": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "elements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "element_id": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "text",
+                      "bullets",
+                      "table",
+                      "code"
+                    ]
+                  },
+                  "content": {},
+                  "order": {
+                    "type": "integer"
+                  },
+                  "visibility": {
+                    "enum": [
+                      "public",
+                      "teacher"
+                    ]
+                  },
+                  "style": {
+                    "type": "object",
+                    "properties": {
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      "font_size": {
+                        "type": "number",
+                        "minimum": 8,
+                        "maximum": 72
+                      }
+                    },
+                    "required": [
+                      "color",
+                      "font_size"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "element_id",
+                  "role",
+                  "kind",
+                  "content",
+                  "order",
+                  "visibility",
+                  "style",
+                  "evidence_ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "slide_id",
+            "purpose",
+            "title",
+            "elements"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "schema_version",
+      "deck_id",
+      "version",
+      "course_id",
+      "language",
+      "outline",
+      "slides"
+    ],
+    "additionalProperties": false
+  }
+}

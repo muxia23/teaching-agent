@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{title}}</title>
+  <style>
+    :root {
+      --bg: radial-gradient(circle at top, #1b2a41 0%, #0f172a 38%, #08111f 100%);
+      --bg-glow: rgba(96, 165, 250, 0.18);
+      --panel: rgba(255, 255, 255, 0.92);
+      --panel-border: rgba(148, 163, 184, 0.16);
+      --ink: #10243a;
+      --muted: #5f7389;
+      --accent: #2563eb;
+      --accent-2: #f59e0b;
+      --accent-3: #14b8a6;
+      --success: #15803d;
+      --danger: #b91c1c;
+      --shadow-lg: 0 28px 70px rgba(8, 17, 31, 0.35);
+      --shadow-md: 0 16px 36px rgba(15, 23, 42, 0.18);
+      --radius-xl: 30px;
+      --radius-lg: 24px;
+      --radius-md: 18px;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 18%, var(--bg-glow), transparent 20%),
+        radial-gradient(circle at 88% 10%, rgba(245, 158, 11, 0.14), transparent 18%),
+        var(--bg);
+      color: var(--ink);
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+      opacity: 0.22;
+    }
+    .game-shell {
+      position: relative;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 18px 72px;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(255,255,255,0.95), rgba(241,245,249,0.88));
+      border: 1px solid rgba(255,255,255,0.18);
+      backdrop-filter: blur(14px);
+      border-radius: var(--radius-xl);
+      padding: 28px;
+      box-shadow: var(--shadow-lg);
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -90px;
+      top: -80px;
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.16), transparent 70%);
+      pointer-events: none;
+    }
+    .hero-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .hero-copy {
+      max-width: 760px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.1);
+      color: var(--accent);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      margin: 0 0 12px;
+      font-size: clamp(32px, 5vw, 54px);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.72;
+      font-size: 16px;
+    }
+    .hero-side {
+      min-width: 220px;
+      display: grid;
+      gap: 10px;
+      align-content: start;
+    }
+    .hero-note {
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.72);
+      border: 1px solid rgba(148,163,184,0.16);
+      color: var(--muted);
+      box-shadow: var(--shadow-md);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+      margin-top: 24px;
+    }
+    .meta-card {
+      padding: 16px 18px;
+      border-radius: 22px;
+      background: rgba(255,255,255,0.78);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow-md);
+    }
+    .meta-card span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    .meta-card strong {
+      display: block;
+      font-size: 28px;
+      line-height: 1.1;
+    }
+    .board {
+      margin-top: 22px;
+      display: grid;
+      gap: 18px;
+    }
+    .question-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(248,250,252,0.92));
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-md);
+    }
+    .question-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 6px;
+      background: linear-gradient(180deg, var(--accent), var(--accent-3));
+      border-radius: 999px;
+      opacity: 0.8;
+    }
+    .question-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.12);
+      color: #b45309;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .question-title {
+      margin: 0;
+      font-size: 23px;
+      line-height: 1.45;
+    }
+    .option-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .option,
+    .order-chip,
+    .action-button,
+    .submit-button {
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+      font: inherit;
+    }
+    .option,
+    .order-chip {
+      position: relative;
+      background: linear-gradient(180deg, #ffffff, #f8fafc);
+      color: var(--ink);
+      border: 1px solid rgba(15,23,42,0.1);
+      cursor: pointer;
+      text-align: left;
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease;
+    }
+    .option:hover,
+    .order-chip:hover,
+    .action-button:hover,
+    .submit-button:hover {
+      transform: translateY(-1px);
+    }
+    .option.is-active,
+    .order-chip.is-active {
+      border-color: rgba(37,99,235,0.4);
+      box-shadow: 0 14px 28px rgba(37,99,235,0.18);
+      background: linear-gradient(180deg, rgba(219,234,254,0.78), rgba(239,246,255,0.9));
+    }
+    .option.is-correct {
+      border-color: rgba(21,128,61,0.45);
+      background: linear-gradient(180deg, rgba(220,252,231,0.92), rgba(240,253,244,0.98));
+    }
+    .option.is-wrong {
+      border-color: rgba(185,28,28,0.42);
+      background: linear-gradient(180deg, rgba(254,226,226,0.9), rgba(254,242,242,0.98));
+    }
+    .fill-input {
+      width: 100%;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(15,23,42,0.12);
+      padding: 15px 16px;
+      font: inherit;
+      background: rgba(255,255,255,0.96);
+      box-shadow: inset 0 1px 2px rgba(15,23,42,0.04);
+    }
+    .fill-input:focus {
+      outline: 2px solid rgba(37,99,235,0.18);
+      border-color: rgba(37,99,235,0.4);
+    }
+    .order-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .order-row:last-child {
+      margin-bottom: 0;
+    }
+    .order-index {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(37,99,235,0.12);
+      color: var(--accent);
+      font-weight: 700;
+      flex: 0 0 auto;
+    }
+    .order-chip {
+      flex: 1 1 auto;
+    }
+    .action-group {
+      display: flex;
+      gap: 8px;
+    }
+    .action-button,
+    .submit-button {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 16px 28px rgba(37,99,235,0.28);
+    }
+    .action-button[disabled],
+    .submit-button[disabled] {
+      opacity: 0.52;
+      cursor: default;
+      transform: none;
+      box-shadow: none;
+    }
+    .submit-bar {
+      position: sticky;
+      bottom: 18px;
+      margin-top: 24px;
+      display: flex;
+      justify-content: flex-end;
+      z-index: 2;
+    }
+    .submit-button {
+      min-width: 220px;
+      font-weight: 600;
+    }
+    .match-tip {
+      margin: 0 0 14px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .match-current {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .result-panel {
+      margin-top: 18px;
+      padding: 20px 22px;
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(248,250,252,0.9));
+      box-shadow: var(--shadow-lg);
+    }
+    .result-panel.is-pass {
+      border: 1px solid rgba(21,128,61,0.24);
+    }
+    .result-panel.is-fail {
+      border: 1px solid rgba(185,28,28,0.22);
+    }
+    .result-panel h2 {
+      margin: 0 0 10px;
+      font-size: 28px;
+    }
+    .result-panel p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.72;
+    }
+    .hidden { display: none !important; }
+    @media (max-width: 720px) {
+      .game-shell {
+        padding: 18px 14px 56px;
+      }
+      .hero,
+      .question-card,
+      .result-panel,
+      .meta-card {
+        border-radius: 20px;
+      }
+      .question-head {
+        flex-direction: column;
+      }
+      .option-grid {
+        grid-template-columns: 1fr;
+      }
+      .submit-button {
+        width: 100%;
+      }
+      .hero-side {
+        min-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell">
+    <section class="hero">
+      <div class="hero-top">
+        <div class="hero-copy">
+          <div class="eyebrow">Interactive HTML5 Practice</div>
+          <h1 id="game-title"></h1>
+          <p id="game-summary"></p>
+        </div>
+        <aside class="hero-side">
+          <div class="hero-note">支持单选、多选、配对、填空、排序五种课堂练习形态。</div>
+          <div class="hero-note">页面由后端直接渲染为独立 HTML，可直接预览与交付。</div>
+        </aside>
+      </div>
+      <div class="meta">
+        <div class="meta-card">
+          <span>题型</span>
+          <strong id="game-type"></strong>
+        </div>
+        <div class="meta-card">
+          <span>剩余时间</span>
+          <strong id="timer-label">--</strong>
+        </div>
+        <div class="meta-card">
+          <span>已完成</span>
+          <strong id="progress-label">0 / 0</strong>
+        </div>
+        <div class="meta-card">
+          <span>当前得分</span>
+          <strong id="score-label">--</strong>
+        </div>
+      </div>
+    </section>
+    <section class="board" id="board"></section>
+    <div class="submit-bar">
+      <button class="submit-button" id="submit-button">提交并查看结果</button>
+    </div>
+    <section class="result-panel hidden" id="result-panel"></section>
+  </main>
+  <script id="game-spec" type="application/json">{{{specJson}}}</script>
+  <script>
+    const spec = JSON.parse(document.getElementById('game-spec').textContent);
+    const settings = spec.settings || {};
+    const state = {
+      answers: {},
+      selectedMatch: null,
+      submitted: false,
+      secondsLeft: Number.isFinite(settings.timeLimit) ? settings.timeLimit : null,
+      itemOrder: Array.isArray(spec.items) ? spec.items.slice() : []
+    };
+
+    if (settings.shuffleQuestions) {
+      state.itemOrder = state.itemOrder
+        .map(value => ({ key: Math.random(), value }))
+        .sort((a, b) => a.key - b.key)
+        .map(entry => entry.value);
+    }
+
+    const nodes = {
+      title: document.getElementById('game-title'),
+      summary: document.getElementById('game-summary'),
+      type: document.getElementById('game-type'),
+      timer: document.getElementById('timer-label'),
+      progress: document.getElementById('progress-label'),
+      score: document.getElementById('score-label'),
+      board: document.getElementById('board'),
+      submit: document.getElementById('submit-button'),
+      result: document.getElementById('result-panel')
+    };
+
+    nodes.title.textContent = spec.title || '{{title}}';
+    nodes.summary.textContent = describeGame(spec.gameType);
+    nodes.type.textContent = spec.gameType;
+    nodes.submit.addEventListener('click', () => submitGame(false));
+
+    renderBoard();
+    refreshMeta();
+    startTimer();
+
+    function renderBoard() {
+      nodes.board.innerHTML = '';
+      state.itemOrder.forEach((item, index) => {
+        const card = document.createElement('article');
+        card.className = 'question-card';
+
+        const head = document.createElement('div');
+        head.className = 'question-head';
+        const title = document.createElement('h2');
+        title.className = 'question-title';
+        title.textContent = (index + 1) + '. ' + item.question;
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = labelForType(spec.gameType);
+        head.append(title, badge);
+        card.appendChild(head);
+
+        card.appendChild(renderBody(item, index));
+        nodes.board.appendChild(card);
+      });
+    }
+
+    function renderBody(item, index) {
+      switch (spec.gameType) {
+        case 'SINGLE_CHOICE':
+          return renderSingleChoice(item, false);
+        case 'MULTIPLE_CHOICE':
+          return renderMultipleChoice(item);
+        case 'DRAG_MATCH':
+          return renderSingleChoice(item, true);
+        case 'FILL_BLANK':
+          return renderFillBlank(item);
+        case 'ORDER_SORT':
+          return renderOrderSort(item, index);
+        default:
+          const fallback = document.createElement('p');
+          fallback.textContent = 'Unsupported game type';
+          return fallback;
+      }
+    }
+
+    function renderSingleChoice(item, isMatchMode) {
+      const wrapper = document.createElement('div');
+      if (isMatchMode) {
+        const tip = document.createElement('p');
+        tip.className = 'match-tip';
+        const current = state.answers[item.id || item.question];
+        tip.innerHTML = current
+          ? '当前已配对：<span class="match-current">' + escapeHtml(current) + '</span>'
+          : '点击下方选项完成配对，移动端也可轻触作答。';
+        wrapper.appendChild(tip);
+      }
+      const grid = document.createElement('div');
+      grid.className = 'option-grid';
+      const currentAnswer = state.answers[item.id || item.question];
+      (item.options || []).forEach(option => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'option';
+        if (currentAnswer === option) {
+          button.classList.add('is-active');
+        }
+        button.textContent = option;
+        button.disabled = state.submitted;
+        button.addEventListener('click', () => {
+          state.answers[item.id || item.question] = option;
+          renderBoard();
+          refreshMeta();
+        });
+        grid.appendChild(button);
+      });
+      wrapper.appendChild(grid);
+      return wrapper;
+    }
+
+    function renderMultipleChoice(item) {
+      const grid = document.createElement('div');
+      grid.className = 'option-grid';
+      const current = Array.isArray(state.answers[item.id || item.question])
+        ? state.answers[item.id || item.question]
+        : [];
+      (item.options || []).forEach(option => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'option';
+        if (current.includes(option)) {
+          button.classList.add('is-active');
+        }
+        button.textContent = option;
+        button.disabled = state.submitted;
+        button.addEventListener('click', () => {
+          const next = Array.isArray(state.answers[item.id || item.question])
+            ? state.answers[item.id || item.question].slice()
+            : [];
+          const index = next.indexOf(option);
+          if (index >= 0) {
+            next.splice(index, 1);
+          } else {
+            next.push(option);
+          }
+          state.answers[item.id || item.question] = next;
+          renderBoard();
+          refreshMeta();
+        });
+        grid.appendChild(button);
+      });
+      return grid;
+    }
+
+    function renderFillBlank(item) {
+      const input = document.createElement('input');
+      input.className = 'fill-input';
+      input.type = 'text';
+      input.placeholder = '请输入答案';
+      input.value = state.answers[item.id || item.question] || '';
+      input.disabled = state.submitted;
+      input.addEventListener('input', (event) => {
+        state.answers[item.id || item.question] = event.target.value;
+        refreshMeta();
+      });
+      return input;
+    }
+
+    function renderOrderSort(item, index) {
+      const current = Array.isArray(state.answers[item.id || item.question])
+        ? state.answers[item.id || item.question]
+        : (item.options || []).slice();
+      if (!state.answers[item.id || item.question]) {
+        state.answers[item.id || item.question] = current;
+      }
+      const wrapper = document.createElement('div');
+      current.forEach((option, optionIndex) => {
+        const row = document.createElement('div');
+        row.className = 'order-row';
+
+        const orderIndex = document.createElement('span');
+        orderIndex.className = 'order-index';
+        orderIndex.textContent = optionIndex + 1;
+
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'order-chip';
+        chip.textContent = option;
+        chip.disabled = true;
+
+        const actions = document.createElement('div');
+        actions.className = 'action-group';
+
+        const up = document.createElement('button');
+        up.type = 'button';
+        up.className = 'action-button';
+        up.textContent = '上移';
+        up.disabled = state.submitted || optionIndex === 0;
+        up.addEventListener('click', () => {
+          swapOrder(item, optionIndex, optionIndex - 1);
+        });
+
+        const down = document.createElement('button');
+        down.type = 'button';
+        down.className = 'action-button';
+        down.textContent = '下移';
+        down.disabled = state.submitted || optionIndex === current.length - 1;
+        down.addEventListener('click', () => {
+          swapOrder(item, optionIndex, optionIndex + 1);
+        });
+
+        actions.append(up, down);
+        row.append(orderIndex, chip, actions);
+        wrapper.appendChild(row);
+      });
+      return wrapper;
+    }
+
+    function swapOrder(item, fromIndex, toIndex) {
+      const key = item.id || item.question;
+      const next = state.answers[key].slice();
+      const temp = next[fromIndex];
+      next[fromIndex] = next[toIndex];
+      next[toIndex] = temp;
+      state.answers[key] = next;
+      renderBoard();
+      refreshMeta();
+    }
+
+    function refreshMeta() {
+      const total = state.itemOrder.length;
+      const answered = state.itemOrder.filter(item => isAnswered(item)).length;
+      nodes.progress.textContent = answered + ' / ' + total;
+      if (settings.showScore === false || !state.submitted) {
+        nodes.score.textContent = '--';
+      } else {
+        const score = calculateScore();
+        nodes.score.textContent = score + ' 分';
+      }
+      if (state.secondsLeft == null) {
+        nodes.timer.textContent = '不限时';
+      } else {
+        nodes.timer.textContent = formatSeconds(state.secondsLeft);
+      }
+    }
+
+    function isAnswered(item) {
+      const answer = state.answers[item.id || item.question];
+      if (Array.isArray(answer)) {
+        return answer.length > 0;
+      }
+      return answer != null && String(answer).trim() !== '';
+    }
+
+    function startTimer() {
+      if (state.secondsLeft == null) {
+        return;
+      }
+      const timer = setInterval(() => {
+        if (state.submitted) {
+          clearInterval(timer);
+          return;
+        }
+        state.secondsLeft -= 1;
+        refreshMeta();
+        if (state.secondsLeft <= 0) {
+          clearInterval(timer);
+          submitGame(true);
+        }
+      }, 1000);
+    }
+
+    function submitGame(force) {
+      if (state.submitted) {
+        return;
+      }
+      if (!force && state.itemOrder.some(item => !isAnswered(item))) {
+        if (!window.confirm('仍有未完成题目，是否继续提交？')) {
+          return;
+        }
+      }
+      state.submitted = true;
+      const score = calculateScore();
+      const passScore = Number.isFinite(settings.passingScore) ? settings.passingScore : 60;
+      const passed = score >= passScore;
+      refreshMeta();
+      renderBoard();
+      nodes.result.classList.remove('hidden', 'is-pass', 'is-fail');
+      nodes.result.classList.add(passed ? 'is-pass' : 'is-fail');
+      nodes.result.innerHTML = '<h2>' + (passed ? '挑战成功' : '继续加油') + '</h2>'
+        + '<p>最终得分 ' + score + ' 分，达标线 ' + passScore + ' 分。'
+        + (force ? ' 已因倒计时结束自动提交。' : '')
+        + '</p>';
+      nodes.submit.disabled = true;
+    }
+
+    function calculateScore() {
+      if (state.itemOrder.length === 0) {
+        return 0;
+      }
+      const unit = 100 / state.itemOrder.length;
+      let score = 0;
+      state.itemOrder.forEach(item => {
+        if (isCorrect(item)) {
+          score += unit;
+        }
+      });
+      return Math.round(score);
+    }
+
+    function isCorrect(item) {
+      const expected = item.correctAnswer;
+      const actual = state.answers[item.id || item.question];
+      if (spec.gameType === 'MULTIPLE_CHOICE') {
+        const expectedList = Array.isArray(expected) ? expected.slice().sort() : [expected].sort();
+        const actualList = Array.isArray(actual) ? actual.slice().sort() : [];
+        return JSON.stringify(expectedList) === JSON.stringify(actualList);
+      }
+      if (spec.gameType === 'ORDER_SORT') {
+        return JSON.stringify(expected) === JSON.stringify(actual);
+      }
+      if (spec.gameType === 'FILL_BLANK') {
+        return String(actual || '').trim() === String(expected || '').trim();
+      }
+      return actual === expected;
+    }
+
+    function describeGame(type) {
+      switch (type) {
+        case 'DRAG_MATCH':
+          return '这是一个配对型互动练习，适合知识点连线、名词解释和结构映射。';
+        case 'MULTIPLE_CHOICE':
+          return '这是一个多选练习，可用于多条件判断、概念筛选和综合理解。';
+        case 'SINGLE_CHOICE':
+          return '这是一个单选练习，适合课堂快问快答与基础概念检查。';
+        case 'FILL_BLANK':
+          return '这是一个填空练习，强调关键术语记忆和精确表达。';
+        case 'ORDER_SORT':
+          return '这是一个排序练习，适合流程、步骤和算法执行顺序教学。';
+        default:
+          return '互动课堂练习';
+      }
+    }
+
+    function labelForType(type) {
+      switch (type) {
+        case 'DRAG_MATCH':
+          return '配对题';
+        case 'MULTIPLE_CHOICE':
+          return '多选题';
+        case 'SINGLE_CHOICE':
+          return '单选题';
+        case 'FILL_BLANK':
+          return '填空题';
+        case 'ORDER_SORT':
+          return '排序题';
+        default:
+          return '练习';
+      }
+    }
+
+    function formatSeconds(seconds) {
+      const safe = Math.max(0, seconds);
+      const minutes = String(Math.floor(safe / 60)).padStart(2, '0');
+      const remain = String(safe % 60).padStart(2, '0');
+      return minutes + ':' + remain;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>

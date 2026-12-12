@@ -1,0 +1,74 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+# macOS
+**/.DS_Store
+
+# Compiled files
+**/*.class
+
+# AI assistant workspaces
+.kimi/
+
+# Python virtual environments
+.venv-paddle-test/
+
+# Python cache
+**/__pycache__/
+*.py[cod]
+
+# Node.js dependencies (installed during Docker build)
+scripts/realtime-asr-test/node_modules/
+
+# Logs
+*.log
+
+# Local deployment secrets and runtime config
+application-secrets.yml
+application-secrets.yaml
+config/application-secrets.yml
+config/application-secrets.yaml
+login.json
+.env
+.env.docker
+.env.deploy
+.env.*
+!.env.example
+!.env.docker.example
+!.env.deploy.example
+
+# Local Spring overrides
+src/main/resources/application-local*.local.yml
+src/main/resources/application-local*.local.yaml
+

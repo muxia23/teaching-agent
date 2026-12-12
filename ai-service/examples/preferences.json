@@ -1,0 +1,14 @@
+[
+  {
+    "rule_id": "P:global-font",
+    "scope": "global",
+    "key": "font_size",
+    "value": 22
+  },
+  {
+    "rule_id": "P:course-font",
+    "scope": "algorithms_programming",
+    "key": "font_size",
+    "value": 24
+  }
+]

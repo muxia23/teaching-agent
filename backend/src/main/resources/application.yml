@@ -1,0 +1,240 @@
+spring:
+  config:
+    import: optional:file:./application-secrets.yml,optional:file:./application-secrets.yaml,optional:file:./config/application-secrets.yml,optional:file:./config/application-secrets.yaml
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local,local-real}
+  application:
+    name: teaching-agent-backend
+  servlet:
+    multipart:
+      # Spring's default is 1 MB; the largest upload we accept is a 100 MB material.
+      max-file-size: ${UPLOAD_MAX_FILE_SIZE:100MB}
+      max-request-size: ${UPLOAD_MAX_REQUEST_SIZE:110MB}
+  datasource:
+    url: ${DB_URL:jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:teachingagent}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USERNAME:teachingagent}
+    password: ${DB_PASSWORD:teachingagent123}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:5}
+      minimum-idle: ${HIKARI_MIN_IDLE:2}
+      connection-timeout: ${HIKARI_CONNECTION_TIMEOUT:20000}
+      idle-timeout: ${HIKARI_IDLE_TIMEOUT:300000}
+      max-lifetime: ${HIKARI_MAX_LIFETIME:600000}
+      leak-detection-threshold: ${HIKARI_LEAK_DETECTION_THRESHOLD:60000}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      timeout: 1000ms
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8080}
+  tomcat:
+    threads:
+      max: ${SERVER_TOMCAT_THREADS_MAX:80}
+      min-spare: ${SERVER_TOMCAT_THREADS_MIN_SPARE:5}
+    accept-count: ${SERVER_TOMCAT_ACCEPT_COUNT:50}
+  servlet:
+    context-path: /api/v1
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    org.docx4j.convert.in.xhtml.XHTMLImporterImpl: ERROR
+    org.docx4j.openpackaging.io3.stores.ZipPartStore: WARN
+    org.docx4j.jaxb.NamespacePrefixMapperUtils: WARN
+
+app:
+  flyway:
+    auto-repair-enabled: ${FLYWAY_AUTO_REPAIR_ENABLED:false}
+    auto-repair-versions: ${FLYWAY_AUTO_REPAIR_VERSIONS:6,7,10,11,12,13,14}
+  async:
+    keep-alive-seconds: ${APP_ASYNC_KEEP_ALIVE_SECONDS:30}
+    parse:
+      core-pool-size: ${APP_ASYNC_PARSE_CORE_POOL_SIZE:1}
+      max-pool-size: ${APP_ASYNC_PARSE_MAX_POOL_SIZE:2}
+      queue-capacity: ${APP_ASYNC_PARSE_QUEUE_CAPACITY:50}
+    generation:
+      core-pool-size: ${APP_ASYNC_GENERATION_CORE_POOL_SIZE:1}
+      max-pool-size: ${APP_ASYNC_GENERATION_MAX_POOL_SIZE:2}
+      queue-capacity: ${APP_ASYNC_GENERATION_QUEUE_CAPACITY:50}
+  providers:
+    object-storage: ${OBJECT_STORAGE_PROVIDER:stub}
+    search: ${SEARCH_PROVIDER:stub}
+    parse-engine: ${PARSE_ENGINE_PROVIDER:router}
+    pdf-extractor: ${PDF_EXTRACTOR_PROVIDER:pdfbox}
+    generation-engine: ${GENERATION_ENGINE_PROVIDER:stub}
+    ai: ${AI_PROVIDER:openai-compatible}
+    embedding: ${EMBEDDING_PROVIDER:mock}
+    courseware-renderer: ${COURSEWARE_RENDERER_PROVIDER:stub}
+  storage:
+    dir: ${APP_STORAGE_DIR:}
+  parse:
+    demo-fallback-enabled: ${PARSE_DEMO_FALLBACK_ENABLED:false}
+    demo-fallback-delay-ms: ${PARSE_DEMO_FALLBACK_DELAY_MS:1500}
+  security:
+    access-token-expire-seconds: 7200
+    refresh-token-expire-seconds: 604800
+  session:
+    store: ${SESSION_STORE:memory}
+  auth:
+    demo-user:
+      enabled: ${AUTH_DEMO_USER_ENABLED:true}
+    bootstrap-user:
+      enabled: ${AUTH_BOOTSTRAP_USER_ENABLED:false}
+      username: ${AUTH_BOOTSTRAP_USER_USERNAME:}
+      password: ${AUTH_BOOTSTRAP_USER_PASSWORD:}
+      name: ${AUTH_BOOTSTRAP_USER_NAME:Initial Admin}
+      email: ${AUTH_BOOTSTRAP_USER_EMAIL:}
+      role: ${AUTH_BOOTSTRAP_USER_ROLE:ADMIN}
+    email-verification:
+      code-expire-seconds: ${AUTH_EMAIL_VERIFICATION_CODE_EXPIRE_SECONDS:300}
+      resend-cooldown-seconds: ${AUTH_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS:60}
+      max-send-per-hour: ${AUTH_EMAIL_VERIFICATION_MAX_SEND_PER_HOUR:5}
+      code-length: ${AUTH_EMAIL_VERIFICATION_CODE_LENGTH:6}
+      subject-prefix: ${AUTH_EMAIL_VERIFICATION_SUBJECT_PREFIX:[Teaching Agent]}
+  email:
+    provider: ${APP_EMAIL_PROVIDER:stub}
+    from-address: ${APP_EMAIL_FROM_ADDRESS:noreply@teachingagent.local}
+  oss:
+    endpoint: ${OSS_ENDPOINT:oss-cn-hangzhou.aliyuncs.com}
+    public-endpoint: ${OSS_PUBLIC_ENDPOINT:}
+    bucket: ${OSS_BUCKET:teaching-agent-1}
+    access-key-id: ${OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+  asr:
+    provider: ${ASR_PROVIDER:stub}
+    api-key: ${ASR_API_KEY:}
+    app-id: ${ASR_APP_ID:}
+    model: ${ASR_MODEL:fun-asr}
+    base-http-url: ${ASR_BASE_HTTP_URL:https://dashscope.aliyuncs.com/api/v1}
+    language: ${ASR_LANGUAGE:zh}
+    enable-timestamp: ${ASR_ENABLE_TIMESTAMP:true}
+    enable-punctuation: ${ASR_ENABLE_PUNCTUATION:true}
+    realtime:
+      enabled: ${ASR_REALTIME_ENABLED:true}
+      provider: ${ASR_REALTIME_PROVIDER:stub}
+      api-key: ${ASR_REALTIME_API_KEY:${ASR_API_KEY:}}
+      model: ${ASR_REALTIME_MODEL:fun-asr-realtime}
+      language: ${ASR_LANGUAGE:zh}
+      enable-punctuation: ${ASR_ENABLE_PUNCTUATION:true}
+      enable-vad: ${ASR_ENABLE_VAD:true}
+      heartbeat-seconds: ${ASR_REALTIME_HEARTBEAT_SECONDS:30}
+      session-timeout-seconds: ${ASR_REALTIME_SESSION_TIMEOUT_SECONDS:300}
+      base-websocket-url: ${ASR_REALTIME_BASE_WS_URL:wss://dashscope.aliyuncs.com/api-ws/v1/inference}
+  voice-input:
+    enabled: ${VOICE_INPUT_ENABLED:true}
+    max-upload-bytes: ${VOICE_INPUT_MAX_UPLOAD_BYTES:10485760}
+    max-duration-ms: ${VOICE_INPUT_MAX_DURATION_MS:60000}
+    default-language: ${VOICE_INPUT_DEFAULT_LANGUAGE:${ASR_LANGUAGE:zh}}
+    enable-timestamp: ${VOICE_INPUT_ENABLE_TIMESTAMP:false}
+    enable-punctuation: ${VOICE_INPUT_ENABLE_PUNCTUATION:${ASR_ENABLE_PUNCTUATION:true}}
+  ai:
+    base-url: ${AI_BASE_URL:}
+    api-key: ${AI_API_KEY:}
+    # Lesson generation (Qwen3-32B in the report).
+    model: ${AI_MODEL:MiniMax-M2.5}
+    # Teacher-requested slide edits (the QLoRA-adapted Qwen3-32B branch); defaults to the generation model.
+    operations-model: ${AI_OPERATIONS_MODEL:}
+    temperature: ${AI_TEMPERATURE:0.0}
+    max-tokens: ${AI_MAX_TOKENS:8192}
+    timeout-ms: ${AI_TIMEOUT_MS:90000}
+    connect-timeout-ms: ${AI_CONNECT_TIMEOUT_MS:10000}
+    read-timeout-ms: ${AI_READ_TIMEOUT_MS:90000}
+    slide-concurrency: ${AI_SLIDE_CONCURRENCY:4}
+    slide-max-refine: ${AI_SLIDE_MAX_REFINE:2}
+  memory-ai:
+    # Proposes lasting teacher preferences (an operations task); defaults to the operations model.
+    enabled: ${MEMORY_AI_ENABLED:true}
+    base-url: ${MEMORY_AI_BASE_URL:${AI_BASE_URL:}}
+    api-key: ${MEMORY_AI_API_KEY:${AI_API_KEY:}}
+    model: ${MEMORY_AI_MODEL:${AI_OPERATIONS_MODEL:${AI_MODEL:}}}
+    timeout-ms: ${MEMORY_AI_TIMEOUT_MS:20000}
+  ranking-ai:
+    # Scores candidates of a one-slide edit (Qwen3-4B in the report); off while no model is set.
+    enabled: ${RANKING_AI_ENABLED:true}
+    base-url: ${RANKING_AI_BASE_URL:${AI_BASE_URL:}}
+    api-key: ${RANKING_AI_API_KEY:${AI_API_KEY:}}
+    model: ${RANKING_AI_MODEL:}
+    candidates: ${RANKING_AI_CANDIDATES:3}
+    candidate-temperature: ${RANKING_AI_CANDIDATE_TEMPERATURE:0.7}
+    timeout-ms: ${RANKING_AI_TIMEOUT_MS:30000}
+    # The trained reward head (ai-service/scripts/serve_reward.py, Qwen3-4B + RM adapter); preferred when set,
+    # prompt scoring with the model above is the fallback.
+    reward-url: ${RANKING_REWARD_URL:}
+    reward-token: ${RANKING_REWARD_TOKEN:}
+    reward-timeout-ms: ${RANKING_REWARD_TIMEOUT_MS:60000}
+  embedding:
+    # Course-library search vectors (Qwen3-Embedding-0.6B in the report); used when EMBEDDING_PROVIDER=openai-compatible.
+    base-url: ${EMBEDDING_BASE_URL:${AI_BASE_URL:}}
+    api-key: ${EMBEDDING_API_KEY:${AI_API_KEY:}}
+    model: ${EMBEDDING_MODEL:text-embedding-3-small}
+    dims: ${EMBEDDING_DIMS:1536}
+  pptmaster:
+    base-url: ${PPTMASTER_BASE_URL:http://localhost:8097}
+    token: ${PPTMASTER_TOKEN:}
+    connect-timeout-ms: ${PPTMASTER_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${PPTMASTER_READ_TIMEOUT_MS:180000}
+    poll-interval-ms: ${PPTMASTER_POLL_INTERVAL_MS:2000}
+    poll-max-ms: ${PPTMASTER_POLL_MAX_MS:240000}
+  moodle:
+    base-url: ${MOODLE_BASE_URL:}
+    public-url: ${MOODLE_PUBLIC_URL:${MOODLE_BASE_URL:}}
+    token: ${MOODLE_TOKEN:}
+    connect-timeout-ms: ${MOODLE_CONNECT_TIMEOUT_MS:15000}
+    read-timeout-ms: ${MOODLE_READ_TIMEOUT_MS:60000}
+  websocket:
+    enabled: ${APP_WEBSOCKET_ENABLED:true}
+    endpoint: ${APP_WEBSOCKET_ENDPOINT:/ws/transcribe}
+    allowed-origins: ${APP_WEBSOCKET_ALLOWED_ORIGINS:${APP_CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}}
+  cors:
+    allowed-origin-patterns: ${APP_CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}
+    allowed-methods: ${APP_CORS_ALLOWED_METHODS:GET,POST,PUT,PATCH,DELETE,OPTIONS}
+    allowed-headers: ${APP_CORS_ALLOWED_HEADERS:*}
+    exposed-headers: ${APP_CORS_EXPOSED_HEADERS:Authorization,Content-Disposition,X-Trace-Id}
+    allow-credentials: ${APP_CORS_ALLOW_CREDENTIALS:true}
+    max-age-seconds: ${APP_CORS_MAX_AGE_SECONDS:3600}
+  elasticsearch:
+    endpoint: ${ELASTICSEARCH_ENDPOINT:http://localhost:9200}
+    index:
+      fragments: ${ELASTICSEARCH_FRAGMENTS_INDEX:teachingagent_fragments}
+  ffmpeg:
+    command: ${FFMPEG_COMMAND:ffmpeg}
+    frame-interval-seconds: ${FFMPEG_FRAME_INTERVAL_SECONDS:5}
+    timeout: ${FFMPEG_TIMEOUT:120s}
+  ocr:
+    paddle:
+      python-command: ${PADDLE_OCR_PYTHON_COMMAND:python3}
+      script-path: ${PADDLE_OCR_SCRIPT_PATH:}
+      disable-model-source-check: ${PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK:true}
+      cache-home: ${PADDLE_PDX_CACHE_HOME:${java.io.tmpdir}/teaching-agent-paddle-cache}
+      lang: ${PADDLE_OCR_LANG:ch}
+      use-angle-cls: ${PADDLE_OCR_USE_ANGLE_CLS:true}
+      det-model-dir: ${PADDLE_OCR_DET_MODEL_DIR:}
+      rec-model-dir: ${PADDLE_OCR_REC_MODEL_DIR:}
+      cls-model-dir: ${PADDLE_OCR_CLS_MODEL_DIR:}
+      timeout: ${PADDLE_OCR_TIMEOUT:60s}
+  generation:
+    create-disabled: ${GENERATION_CREATE_DISABLED:false}
+    create-disabled-message: ${GENERATION_CREATE_DISABLED_MESSAGE:余额不足，暂时无法新建生成任务。已有生成记录仍可查看和预览。}
+    default-source-response-delay-ms: ${GENERATION_DEFAULT_SOURCE_RESPONSE_DELAY_MS:2500}
+    default-fallback-delay-ms:
+      default-min: ${GENERATION_DEFAULT_FALLBACK_MIN_DELAY_MS:60000}
+      default-max: ${GENERATION_DEFAULT_FALLBACK_MAX_DELAY_MS:120000}
+      courseware-min: ${GENERATION_DEFAULT_FALLBACK_COURSEWARE_MIN_DELAY_MS:240000}
+      courseware-max: ${GENERATION_DEFAULT_FALLBACK_COURSEWARE_MAX_DELAY_MS:300000}

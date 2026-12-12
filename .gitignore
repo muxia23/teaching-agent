@@ -1,0 +1,52 @@
+# OS and editor noise
+.DS_Store
+**/.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Root workspace environment and local runtime state
+/.env
+/.env.*
+!/.env.example
+!/.env.*.example
+/.local-runtime/
+/.kimi/
+*.log
+*.pid
+
+# Live secrets and local credentials. Keep example templates.
+ai.env
+moodle.env
+**/ai.env
+**/moodle.env
+**/login.json
+**/*secrets.yml
+**/*secrets.yaml
+!**/*secrets.example.yml
+!**/*secrets.example.yaml
+*.pem
+*.p12
+id_rsa
+id_ed25519
+__MACOSX/
+
+# Root-only local config and secrets
+/config/*.local.*
+/config/*secret*
+/config/*secrets*
+
+# Frontend build, test, and cache output
+/eduweave-web-frontend-main/node_modules/
+/eduweave-web-frontend-main/dist/
+/eduweave-web-frontend-main/dist-ssr/
+/eduweave-web-frontend-main/coverage/
+/eduweave-web-frontend-main/test-results/
+/eduweave-web-frontend-main/playwright-report/
+/eduweave-web-frontend-main/blob-report/
+/eduweave-web-frontend-main/.cache/
+/eduweave-web-frontend-main/.turbo/
+/eduweave-web-frontend-main/.vite/
+/eduweave-web-frontend-main/.vercel/
+/eduweave-web-frontend-main/.output/

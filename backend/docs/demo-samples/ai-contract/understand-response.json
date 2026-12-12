@@ -1,0 +1,15 @@
+{
+  "success": true,
+  "structuredParams": {
+    "intent": "GENERATE_COURSEWARE",
+    "targetType": "COURSEWARE",
+    "topic": "荷塘月色",
+    "subject": "语文",
+    "gradeLevel": "七年级",
+    "rawInstruction": "帮我生成一个关于荷塘月色的PPT，学科是语文，七年级"
+  },
+  "resultSummary": "understood raw instruction into structured generation params",
+  "warnings": [],
+  "errorCode": null,
+  "errorMessage": null
+}

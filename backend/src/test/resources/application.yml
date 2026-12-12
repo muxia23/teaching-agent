@@ -1,0 +1,38 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 110MB
+  datasource:
+    url: jdbc:h2:mem:teachingagent;MODE=MYSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+app:
+  flyway:
+    auto-repair-enabled: true
+  providers:
+    object-storage: stub
+    search: stub
+    parse-engine: stub
+    generation-engine: stub
+    courseware-renderer: stub
+  asr:
+    provider: stub
+    realtime:
+      provider: stub
+  security:
+    access-token-expire-seconds: 7200
+    refresh-token-expire-seconds: 604800
+  session:
+    store: memory

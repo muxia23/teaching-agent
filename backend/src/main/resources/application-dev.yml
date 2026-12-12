@@ -1,0 +1,43 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: ${DB_URL:jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:teachingagent}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USERNAME:teachingagent}
+    password: ${DB_PASSWORD:teachingagent123}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+
+app:
+  flyway:
+    auto-repair-enabled: ${FLYWAY_AUTO_REPAIR_ENABLED:true}
+  providers:
+    object-storage: ${OBJECT_STORAGE_PROVIDER:oss}
+    search: ${SEARCH_PROVIDER:elasticsearch}
+    parse-engine: ${PARSE_ENGINE_PROVIDER:router}
+    pdf-extractor: ${PDF_EXTRACTOR_PROVIDER:pdfbox}
+    generation-engine: ${GENERATION_ENGINE_PROVIDER:stub}
+    courseware-renderer: ${COURSEWARE_RENDERER_PROVIDER:stub}
+  session:
+    store: redis
+  asr:
+    provider: ${ASR_PROVIDER:stub}
+    realtime:
+      provider: ${ASR_REALTIME_PROVIDER:stub}
+      api-key: ${ASR_API_KEY:}
+  websocket:
+    enabled: ${APP_WEBSOCKET_ENABLED:true}
+    endpoint: ${APP_WEBSOCKET_ENDPOINT:/ws/transcribe}
+    allowed-origins: ${APP_WEBSOCKET_ALLOWED_ORIGINS:*}
+  oss:
+    endpoint: ${OSS_ENDPOINT:oss-cn-hangzhou.aliyuncs.com}
+    bucket: ${OSS_BUCKET:teaching-agent-1}
+    access-key-id: ${OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+  elasticsearch:
+    endpoint: ${ELASTICSEARCH_ENDPOINT:http://localhost:9200}
+    index:
+      fragments: ${ELASTICSEARCH_FRAGMENTS_INDEX:teachingagent_fragments}

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "lesson_id",
+    "version",
+    "course_id",
+    "title",
+    "language",
+    "duration_minutes",
+    "opening_minutes",
+    "closing_minutes",
+    "check_minutes",
+    "units",
+    "sequence_rationale",
+    "homework"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "SessionPlan.v3"
+    },
+    "lesson_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer"
+    },
+    "course_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "language": {
+      "type": "string"
+    },
+    "duration_minutes": {
+      "type": "integer"
+    },
+    "opening_minutes": {
+      "type": "integer"
+    },
+    "closing_minutes": {
+      "type": "integer"
+    },
+    "check_minutes": {
+      "type": "integer"
+    },
+    "units": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": [
+          "unit_id",
+          "card_id",
+          "title",
+          "objective",
+          "explanation",
+          "misconception",
+          "practice_question",
+          "practice_answer",
+          "check_question",
+          "check_answer",
+          "activity",
+          "explanation_minutes",
+          "evidence_ids"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "unit_id": {
+            "type": "string"
+          },
+          "card_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "misconception": {
+            "type": "string"
+          },
+          "practice_question": {
+            "type": "string"
+          },
+          "practice_answer": {
+            "type": "string"
+          },
+          "check_question": {
+            "type": "string"
+          },
+          "check_answer": {
+            "type": "string"
+          },
+          "activity": {
+            "type": "object"
+          },
+          "explanation_minutes": {
+            "type": "integer"
+          },
+          "evidence_ids": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "sequence_rationale": {
+      "type": "string"
+    },
+    "homework": {
+      "type": "string"
+    }
+  }
+}

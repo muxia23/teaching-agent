@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <appender name="STDERR" class="ch.qos.logback.core.ConsoleAppender">
+        <target>System.err</target>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="org.docx4j.convert.in.xhtml.XHTMLImporterImpl" level="ERROR"/>
+    <logger name="org.docx4j.openpackaging.io3.stores.ZipPartStore" level="WARN"/>
+    <logger name="org.docx4j.jaxb.NamespacePrefixMapperUtils" level="WARN"/>
+
+    <root level="${LOG_LEVEL_ROOT:INFO}">
+        <appender-ref ref="STDERR"/>
+    </root>
+</configuration>

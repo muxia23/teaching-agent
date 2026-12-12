@@ -1,0 +1,39 @@
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/teachingagent?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: teachingagent
+    password: teachingagent123
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+
+app:
+  flyway:
+    auto-repair-enabled: ${FLYWAY_AUTO_REPAIR_ENABLED:true}
+  providers:
+    object-storage: ${OBJECT_STORAGE_PROVIDER:stub}
+    search: ${SEARCH_PROVIDER:stub}
+    generation-engine: ${GENERATION_ENGINE_PROVIDER:stub}
+    ai: ${AI_PROVIDER:mock}
+    courseware-renderer: ${COURSEWARE_RENDERER_PROVIDER:pptmaster}
+    parse-engine: ${PARSE_ENGINE_PROVIDER:router}
+    pdf-extractor: ${PDF_EXTRACTOR_PROVIDER:pdfbox}
+  session:
+    store: memory
+  asr:
+    provider: ${ASR_PROVIDER:stub}
+    realtime:
+      provider: ${ASR_REALTIME_PROVIDER:stub}
+      api-key: ${ASR_API_KEY:}
+  websocket:
+    enabled: ${APP_WEBSOCKET_ENABLED:true}
+    endpoint: ${APP_WEBSOCKET_ENDPOINT:/ws/transcribe}
+    allowed-origins: ${APP_WEBSOCKET_ALLOWED_ORIGINS:*}
+  elasticsearch:
+    endpoint: http://127.0.0.1:9200
+    index:
+      fragments: teachingagent_fragments

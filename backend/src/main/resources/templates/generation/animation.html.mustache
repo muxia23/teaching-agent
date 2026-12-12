@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{title}}</title>
+  <style>
+    :root {
+      --bg: {{settings.backgroundColor}};
+      --ink: #10243a;
+      --muted: #60758b;
+      --panel: rgba(255,255,255,0.9);
+      --panel-border: rgba(148,163,184,0.16);
+      --shadow-lg: 0 28px 70px rgba(15, 23, 42, 0.22);
+      --shadow-md: 0 16px 36px rgba(15, 23, 42, 0.16);
+      --accent: #2563eb;
+      --accent-2: #f59e0b;
+      --accent-3: #ef4444;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top left, rgba(255,255,255,0.42), transparent 28%),
+        radial-gradient(circle at 82% 10%, rgba(37,99,235,0.18), transparent 20%),
+        radial-gradient(circle at 50% 100%, rgba(239,68,68,0.14), transparent 28%),
+        linear-gradient(180deg, rgba(255,255,255,0.08), transparent 35%),
+        var(--bg);
+      color: var(--ink);
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+      background-size: 30px 30px;
+      opacity: 0.14;
+    }
+    .page {
+      position: relative;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 18px 60px;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(255,255,255,0.96), rgba(248,250,252,0.9));
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 30px;
+      padding: 28px;
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(14px);
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -74px;
+      top: -74px;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(245,158,11,0.18), transparent 70%);
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(37,99,235,0.1);
+      color: var(--accent);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(32px, 5vw, 54px);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.72;
+      max-width: 760px;
+    }
+    .hero-copy {
+      display: grid;
+      gap: 18px;
+      align-content: start;
+    }
+    .hero-notes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+    .hero-note {
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.76);
+      border: 1px solid rgba(148,163,184,0.16);
+      box-shadow: var(--shadow-md);
+    }
+    .hero-note span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    .hero-note strong {
+      display: block;
+      font-size: 22px;
+      line-height: 1.1;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .controls button {
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font: inherit;
+      cursor: pointer;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff;
+      box-shadow: var(--shadow-md);
+    }
+    .controls button.secondary {
+      background: linear-gradient(135deg, #0f766e, #0d9488);
+    }
+    .rive-panel {
+      position: relative;
+      min-height: 320px;
+      border-radius: 26px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at top, rgba(37,99,235,0.16), transparent 30%),
+        linear-gradient(180deg, rgba(15,23,42,0.92), rgba(17,24,39,0.96));
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: var(--shadow-md);
+    }
+    .rive-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      min-height: 320px;
+    }
+    .rive-overlay {
+      position: absolute;
+      inset: 0;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(15,23,42,0.24), rgba(15,23,42,0.08) 40%, rgba(15,23,42,0.46));
+    }
+    .rive-status {
+      align-self: flex-start;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.88);
+      font-size: 13px;
+      backdrop-filter: blur(8px);
+    }
+    .rive-caption {
+      color: rgba(255,255,255,0.86);
+      line-height: 1.7;
+      font-size: 14px;
+      max-width: 320px;
+    }
+    .scene {
+      margin-top: 22px;
+      display: grid;
+      grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .scene-card,
+    .anim-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(248,250,252,0.9));
+      border: 1px solid var(--panel-border);
+      border-radius: 26px;
+      box-shadow: var(--shadow-md);
+    }
+    .scene-card {
+      padding: 20px;
+      display: grid;
+      gap: 14px;
+    }
+    .scene-card h2 {
+      margin: 0;
+      font-size: 24px;
+    }
+    .scene-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.72;
+    }
+    .timeline {
+      display: grid;
+      gap: 10px;
+    }
+    .timeline-step {
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(15,23,42,0.04);
+      border: 1px solid rgba(148,163,184,0.16);
+    }
+    .timeline-step strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+    .timeline-step span {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .stage {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+      align-items: stretch;
+    }
+    .anim-card {
+      min-height: 280px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      animation-duration: var(--duration);
+      animation-delay: var(--delay);
+      animation-timing-function: var(--easing);
+      animation-iteration-count: var(--iteration);
+      animation-fill-mode: both;
+      animation-play-state: paused;
+    }
+    .anim-card::after {
+      content: "";
+      position: absolute;
+      right: -52px;
+      bottom: -52px;
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(37,99,235,0.1), transparent 70%);
+    }
+    .stage.is-running .anim-card {
+      animation-play-state: running;
+    }
+    .anim-meta {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(37,99,235,0.12);
+      color: var(--accent);
+      font-size: 12px;
+    }
+    .pill-secondary {
+      background: rgba(245,158,11,0.12);
+      color: #b45309;
+    }
+    .pill-tertiary {
+      background: rgba(239,68,68,0.12);
+      color: #b91c1c;
+    }
+    .preview-shape {
+      width: 100%;
+      min-height: 110px;
+      margin: 18px 0 14px;
+      border-radius: 22px;
+      background:
+        linear-gradient(135deg, rgba(37,99,235,0.12), rgba(14,165,233,0.08)),
+        rgba(255,255,255,0.86);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(148,163,184,0.16);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+    }
+    .preview-shape span {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 76px;
+      height: 76px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #fff;
+      font-size: 26px;
+      font-weight: 700;
+      box-shadow: 0 14px 24px rgba(37,99,235,0.24);
+    }
+    .anim-card h2 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+    .anim-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .selector-ref {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: rgba(15,23,42,0.04);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+      word-break: break-word;
+    }
+    .anim-fadeIn { animation-name: fadeIn; }
+    .anim-fadeInUp { animation-name: fadeInUp; }
+    .anim-fadeInDown { animation-name: fadeInDown; }
+    .anim-slideInLeft { animation-name: slideInLeft; }
+    .anim-slideInRight { animation-name: slideInRight; }
+    .anim-bounce { animation-name: bounce; opacity: 1; }
+    .anim-pulse { animation-name: pulse; opacity: 1; }
+    .anim-shake { animation-name: shake; opacity: 1; }
+    .hidden { display: none !important; }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(44px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translateY(-44px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes slideInLeft {
+      from { opacity: 0; transform: translateX(-96px) rotate(-3deg); }
+      to { opacity: 1; transform: translateX(0) rotate(0deg); }
+    }
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(96px) rotate(3deg); }
+      to { opacity: 1; transform: translateX(0) rotate(0deg); }
+    }
+    @keyframes bounce {
+      0%, 20%, 53%, 80%, 100% { transform: translateY(0); }
+      40%, 43% { transform: translateY(-24px); }
+      70% { transform: translateY(-12px); }
+      90% { transform: translateY(-4px); }
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-8px); }
+      80% { transform: translateX(8px); }
+    }
+    @media (max-width: 960px) {
+      .hero-grid,
+      .scene {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 720px) {
+      .page {
+        padding: 18px 14px 48px;
+      }
+      .hero,
+      .scene-card,
+      .anim-card,
+      .rive-panel {
+        border-radius: 22px;
+      }
+      .controls button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">Rive Enhanced Motion Preview</div>
+          <h1>{{title}}</h1>
+          <p>{{summary}}</p>
+          <div class="hero-notes">
+            <div class="hero-note">
+              <span>动画类型</span>
+              <strong>{{animationType}}</strong>
+            </div>
+            <div class="hero-note">
+              <span>舞台形态</span>
+              <strong>Card Grid</strong>
+            </div>
+            <div class="hero-note">
+              <span>布局策略</span>
+              <strong>Grid / No Overlap</strong>
+            </div>
+          </div>
+          <div class="controls">
+            <button id="play-button">播放动画</button>
+            <button id="reset-button" class="secondary">重置</button>
+          </div>
+        </div>
+        <aside class="rive-panel">
+          <canvas id="rive-canvas" class="rive-canvas" width="800" height="480" aria-label="Rive motion canvas"></canvas>
+          <div class="rive-overlay">
+            <div class="rive-status" id="rive-status">Rive loading</div>
+            <div class="rive-caption">顶部画布优先使用 Rive 作为动态氛围层，卡片区保持网格布局，避免动画元素互相覆盖。</div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="scene">
+      <aside class="scene-card">
+        <h2>动画编排</h2>
+        <p>内容卡片统一进入网格舞台，按节奏逐张演示。动态背景负责建立氛围，信息卡负责承载讲解，不再采用容易重叠的绝对定位散点布局。</p>
+        <div class="timeline">
+          <div class="timeline-step">
+            <strong>Step 1</strong>
+            <span>启动顶部 Rive 场景，形成持续运动的背景层。</span>
+          </div>
+          <div class="timeline-step">
+            <strong>Step 2</strong>
+            <span>按元素延迟顺序进入卡片，保证每个动画对象都有稳定展示区域。</span>
+          </div>
+          <div class="timeline-step">
+            <strong>Step 3</strong>
+            <span>通过卡片标签、动效类型和选择器说明，保留教学或演示语义。</span>
+          </div>
+        </div>
+      </aside>
+      <section class="stage {{autoplayClass}}" id="stage">
+        {{#elements}}
+        <section class="anim-card anim-{{animation}}" style="--duration:{{duration}};--delay:{{delay}};--easing:{{easing}};--iteration:{{iteration}};">
+          <div class="anim-meta">
+            <span class="pill">{{animation}}</span>
+            <span class="pill pill-secondary">{{animationType}}</span>
+            <span class="pill pill-tertiary">{{duration}}</span>
+          </div>
+          <div class="preview-shape">
+            <span>{{label}}</span>
+          </div>
+          <div>
+            <h2>{{label}}</h2>
+            <p>{{selectorText}}</p>
+            <div class="selector-ref">Selector: {{selectorText}}</div>
+          </div>
+        </section>
+        {{/elements}}
+      </section>
+    </section>
+  </main>
+  <script>
+    const stage = document.getElementById('stage');
+    const playButton = document.getElementById('play-button');
+    const resetButton = document.getElementById('reset-button');
+    const autoplay = {{autoplayJs}};
+    const riveCanvas = document.getElementById('rive-canvas');
+    const riveStatus = document.getElementById('rive-status');
+    let fallbackFrame = 0;
+    let fallbackHandle = null;
+    let riveInstance = null;
+
+    if (autoplay) {
+      requestAnimationFrame(() => stage.classList.add('is-running'));
+    }
+
+    playButton.addEventListener('click', () => {
+      stage.classList.remove('is-running');
+      void stage.offsetWidth;
+      stage.classList.add('is-running');
+      if (riveInstance && typeof riveInstance.play === 'function') {
+        riveInstance.play();
+      }
+    });
+
+    resetButton.addEventListener('click', () => {
+      stage.classList.remove('is-running');
+      if (riveInstance && typeof riveInstance.pause === 'function') {
+        riveInstance.pause();
+      }
+    });
+
+    function fitCanvas() {
+      const ratio = window.devicePixelRatio || 1;
+      const rect = riveCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) {
+        return;
+      }
+      riveCanvas.width = Math.round(rect.width * ratio);
+      riveCanvas.height = Math.round(rect.height * ratio);
+    }
+
+    function startFallback() {
+      fitCanvas();
+      const ctx = riveCanvas.getContext('2d');
+      const ratio = window.devicePixelRatio || 1;
+      cancelAnimationFrame(fallbackHandle);
+      function draw() {
+        fallbackFrame += 1;
+        const width = riveCanvas.width;
+        const height = riveCanvas.height;
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, width, height);
+
+        const glow = ctx.createRadialGradient(width * 0.4, height * 0.32, 20, width * 0.4, height * 0.32, width * 0.42);
+        glow.addColorStop(0, 'rgba(37,99,235,0.34)');
+        glow.addColorStop(1, 'rgba(37,99,235,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, width, height);
+
+        const nodes = [
+          { x: 0.5, y: 0.2, label: '38', color: '#111827' },
+          { x: 0.28, y: 0.48, label: '31', color: '#dc2626' },
+          { x: 0.72, y: 0.48, label: '41', color: '#111827' },
+          { x: 0.18, y: 0.76, label: '19', color: '#dc2626' },
+          { x: 0.41, y: 0.76, label: '35', color: '#111827' }
+        ];
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.24)';
+        ctx.lineWidth = 4 * ratio;
+        const links = [
+          [0, 1], [0, 2], [1, 3], [1, 4]
+        ];
+        links.forEach(([from, to]) => {
+          ctx.beginPath();
+          ctx.moveTo(nodes[from].x * width, nodes[from].y * height);
+          ctx.lineTo(nodes[to].x * width, nodes[to].y * height);
+          ctx.stroke();
+        });
+
+        nodes.forEach((node, index) => {
+          const pulse = 1 + Math.sin((fallbackFrame + index * 18) / 20) * 0.04;
+          const x = node.x * width;
+          const y = node.y * height;
+          const radius = 34 * ratio * pulse;
+          ctx.beginPath();
+          ctx.fillStyle = node.color;
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `${18 * ratio}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(node.label, x, y);
+        });
+        fallbackHandle = requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    async function bootRive() {
+      try {
+        fitCanvas();
+        const rive = await import('https://unpkg.com/@rive-app/canvas?module');
+        riveStatus.textContent = 'Rive motion ready';
+        riveInstance = new rive.Rive({
+          src: 'https://cdn.rive.app/animations/vehicles.riv',
+          canvas: riveCanvas,
+          autoplay: true,
+          stateMachines: 'bumpy',
+          layout: new rive.Layout({
+            fit: rive.Fit.Cover,
+            alignment: rive.Alignment.Center
+          }),
+          onLoad: () => {
+            if (typeof riveInstance.resizeDrawingSurfaceToCanvas === 'function') {
+              riveInstance.resizeDrawingSurfaceToCanvas();
+            }
+          }
+        });
+      } catch (error) {
+        riveStatus.textContent = 'Canvas fallback mode';
+        startFallback();
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      fitCanvas();
+      if (riveInstance && typeof riveInstance.resizeDrawingSurfaceToCanvas === 'function') {
+        riveInstance.resizeDrawingSurfaceToCanvas();
+      }
+    });
+
+    bootRive();
+  </script>
+</body>
+</html>

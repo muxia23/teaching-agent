@@ -1,0 +1,47 @@
+{
+  "schema_version": "SlideSpec.v1",
+  "deck_id": "DEMO:binary-search",
+  "version": 1,
+  "course_id": "algorithms_programming",
+  "language": "en",
+  "outline": {
+    "confirmed": true,
+    "topic": "Binary search",
+    "objective": "Explain binary search on a sorted array."
+  },
+  "slides": [
+    {
+      "slide_id": "S:concept",
+      "purpose": "concept",
+      "title": "Binary search",
+      "elements": [
+        {
+          "element_id": "E:rule",
+          "role": "conclusion",
+          "kind": "text",
+          "content": "Compare the target with the midpoint of a sorted array.",
+          "order": 0,
+          "visibility": "public",
+          "style": {
+            "color": "#245CA6",
+            "font_size": 24
+          },
+          "evidence_ids": []
+        },
+        {
+          "element_id": "E:example",
+          "role": "question",
+          "kind": "text",
+          "content": "Find 16 in [2, 5, 8, 12, 16, 23, 38].",
+          "order": 1,
+          "visibility": "public",
+          "style": {
+            "color": "#245CA6",
+            "font_size": 24
+          },
+          "evidence_ids": []
+        }
+      ]
+    }
+  ]
+}

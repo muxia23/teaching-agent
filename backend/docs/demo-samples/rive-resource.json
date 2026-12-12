@@ -1,0 +1,9 @@
+{
+  "resourceType": "RIVE_ANIMATION",
+  "title": "植物生长动画",
+  "description": "生物课堂演示动画",
+  "launchUrl": "https://rive.example.com/files/demo-growth",
+  "previewUrl": "https://preview.example.com/rive/demo-growth",
+  "sourcePlatform": "RIVE",
+  "status": "ACTIVE"
+}

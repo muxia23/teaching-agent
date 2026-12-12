@@ -1,0 +1,42 @@
+{
+  "projectId": "proj_demo123",
+  "exportedAt": "2026-03-30T10:00:00Z",
+  "totalFragments": 2,
+  "materials": [
+    {
+      "materialId": "mat_demo001",
+      "materialTitle": "静夜思教案.docx",
+      "sourceType": "DOCX",
+      "fragmentCount": 2
+    }
+  ],
+  "fragments": [
+    {
+      "id": "frag_demo001",
+      "sequenceNo": 1,
+      "sourceType": "DOCX",
+      "fragmentType": "HEADING",
+      "contentText": "床前明月光，疑是地上霜。",
+      "materialId": "mat_demo001",
+      "materialTitle": "静夜思教案.docx",
+      "anchor": {
+        "headingLevel": 1,
+        "paragraphIndex": 1,
+        "anchorType": "PAGE_PARAGRAPH"
+      }
+    },
+    {
+      "id": "frag_demo002",
+      "sequenceNo": 2,
+      "sourceType": "DOCX",
+      "fragmentType": "PARAGRAPH",
+      "contentText": "举头望明月，低头思故乡。",
+      "materialId": "mat_demo001",
+      "materialTitle": "静夜思教案.docx",
+      "anchor": {
+        "paragraphIndex": 2,
+        "anchorType": "PAGE_PARAGRAPH"
+      }
+    }
+  ]
+}

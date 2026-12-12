@@ -1,0 +1,51 @@
+spring:
+  config:
+    activate:
+      on-profile: docker
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  datasource:
+    url: jdbc:mysql://${DB_HOST:mysql}:${DB_PORT:3306}/${DB_NAME:teachingagent}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DB_USERNAME:teachingagent}
+    password: ${DB_PASSWORD:teachingagent123}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:3}
+      minimum-idle: ${HIKARI_MIN_IDLE:1}
+      connection-timeout: ${HIKARI_CONNECTION_TIMEOUT:20000}
+      idle-timeout: ${HIKARI_IDLE_TIMEOUT:300000}
+      max-lifetime: ${HIKARI_MAX_LIFETIME:600000}
+      leak-detection-threshold: ${HIKARI_LEAK_DETECTION_THRESHOLD:60000}
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      timeout: 1000ms
+
+app:
+  flyway:
+    auto-repair-enabled: true
+  providers:
+    object-storage: ${OBJECT_STORAGE_PROVIDER:stub}
+    search: ${SEARCH_PROVIDER:stub}
+    parse-engine: ${PARSE_ENGINE_PROVIDER:router}
+    pdf-extractor: ${PDF_EXTRACTOR_PROVIDER:pdfbox}
+    generation-engine: ${GENERATION_ENGINE_PROVIDER:stub}
+    ai: ${AI_PROVIDER:mock}
+    courseware-renderer: ${COURSEWARE_RENDERER_PROVIDER:stub}
+  session:
+    store: ${SESSION_STORE:redis}
+  auth:
+    demo-user:
+      enabled: true
+  asr:
+    provider: ${ASR_PROVIDER:stub}
+    realtime:
+      provider: ${ASR_REALTIME_PROVIDER:stub}
+  ffmpeg:
+    command: ffmpeg
+  elasticsearch:
+    endpoint: ${ELASTICSEARCH_ENDPOINT:http://elasticsearch:9200}
+    index:
+      fragments: ${ELASTICSEARCH_FRAGMENTS_INDEX:teachingagent_fragments}

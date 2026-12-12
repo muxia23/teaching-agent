@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"
+  data-pptx-master="maynooth_content_master" data-pptx-master-name="Maynooth Content"
+  data-pptx-layout="two_column" data-pptx-layout-name="Two Column" font-family="Calibri, Arial, sans-serif">
+  <rect id="content-bg" x="0" y="0" width="1280" height="720" fill="#FFFFFF" data-pptx-layer="master" data-pptx-editable="false"/>
+  <text id="content-footer-wordmark" x="640" y="692" fill="#5B6B7F" font-size="12" font-weight="bold" letter-spacing="2" text-anchor="middle" data-pptx-layer="master" data-pptx-editable="false">MAYNOOTH UNIVERSITY</text>
+  <g id="content-title-slot" data-pptx-placeholder="title" data-pptx-bounds="72 40 1136 64">
+    <text id="content-title-carrier" data-pptx-carrier="true" x="72" y="88" fill="#24476F" font-size="40" font-weight="bold">{{PAGE_TITLE}}</text>
+  </g>
+  <g id="two-col-left-slot" data-pptx-placeholder="object" data-pptx-idx="1" data-pptx-bounds="72 140 548 500">
+    <text id="two-col-left-carrier" data-pptx-carrier="true" x="72" y="184" fill="#1F2933" font-size="28">{{LEFT_CONTENT}}</text>
+  </g>
+  <g id="two-col-right-slot" data-pptx-placeholder="object" data-pptx-idx="2" data-pptx-bounds="660 140 548 500">
+    <text id="two-col-right-carrier" data-pptx-carrier="true" x="660" y="184" fill="#1F2933" font-size="28">{{RIGHT_CONTENT}}</text>
+  </g>
+  <g id="content-footer-slot" data-pptx-placeholder="footer" data-pptx-idx="10" data-pptx-bounds="72 674 420 28">
+    <text id="content-footer-carrier" data-pptx-carrier="true" x="72" y="692" fill="#5B6B7F" font-size="14">{{COURSE_FOOTER}}</text>
+  </g>
+  <g id="content-num-slot" data-pptx-placeholder="slide-number" data-pptx-idx="11" data-pptx-bounds="1088 674 120 28">
+    <text id="content-num-carrier" data-pptx-carrier="true" x="1208" y="692" fill="#24476F" font-size="14" font-weight="bold" text-anchor="end">{{PAGE_NUM}}</text>
+  </g>
+</svg>

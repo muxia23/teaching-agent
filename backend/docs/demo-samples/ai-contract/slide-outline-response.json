@@ -1,0 +1,17 @@
+{
+  "success": true,
+  "outline": {
+    "deckTitle": "Red-Black Trees",
+    "language": "en",
+    "slides": [
+      {"index": 1, "layout": "cover", "title": "Red-Black Trees", "points": ["CS353FZ Data Structures · Week 7"], "notes": "Introduce the topic."},
+      {"index": 2, "layout": "content", "title": "The Five Colour Rules", "points": ["Every node is red or black", "The root is black", "Red nodes have black children"], "notes": "Ask which rule keeps the tree balanced."},
+      {"index": 3, "layout": "exercise", "title": "Try It Yourself", "points": ["Insert 10, 20, 30 into an empty tree"], "notes": "Five minutes."},
+      {"index": 4, "layout": "closing", "title": "Questions?", "points": ["Next week: B-Trees"], "notes": "Wrap up."}
+    ]
+  },
+  "resultSummary": "4-slide outline",
+  "warnings": [],
+  "errorCode": null,
+  "errorMessage": null
+}

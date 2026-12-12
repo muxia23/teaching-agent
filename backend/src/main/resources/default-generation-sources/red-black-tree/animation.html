@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>红黑树插入修复动画</title>
+  <style>
+    :root {
+      --bg:
+        radial-gradient(circle at 20% 20%, rgba(225, 75, 87, 0.22), transparent 26%),
+        radial-gradient(circle at 80% 12%, rgba(120, 146, 255, 0.16), transparent 24%),
+        linear-gradient(180deg, #0b0f16 0%, #101521 48%, #160e14 100%);
+      --panel: rgba(11, 16, 26, 0.74);
+      --panel-soft: rgba(255, 255, 255, 0.92);
+      --line: rgba(255, 255, 255, 0.14);
+      --text: #f5f7fd;
+      --text-dark: #142033;
+      --muted: rgba(245, 247, 253, 0.72);
+      --muted-dark: #5d6a7c;
+      --red: #d7434e;
+      --black: #11151b;
+      --blue: #5c86ff;
+      --green: #32c37b;
+      --amber: #f6b54d;
+      --shadow-lg: 0 28px 90px rgba(0, 0, 0, 0.45);
+      --shadow-md: 0 16px 36px rgba(10, 15, 24, 0.18);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .page {
+      width: min(1220px, 100%);
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+    .hero {
+      overflow: hidden;
+      border-radius: 30px;
+      padding: 28px;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03)),
+        rgba(9, 13, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(14px);
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(320px, 0.98fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(225, 75, 87, 0.14);
+      color: #ffdce0;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .hero h1 {
+      margin: 16px 0 10px;
+      font-size: clamp(34px, 5vw, 58px);
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.8;
+      font-size: 15px;
+    }
+    .meta {
+      margin-top: 22px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .meta-card {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .meta-card span {
+      display: block;
+      color: rgba(245,247,253,0.68);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    .meta-card strong {
+      display: block;
+      font-size: 24px;
+    }
+    .canvas-column {
+      display: grid;
+      gap: 12px;
+      align-items: stretch;
+    }
+    .canvas-panel {
+      position: relative;
+      min-height: 340px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: linear-gradient(180deg, rgba(15,23,42,0.92), rgba(17,24,39,0.98));
+      box-shadow: var(--shadow-md);
+    }
+    .canvas-panel canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      min-height: 340px;
+    }
+    .canvas-overlay {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(92, 134, 255, 0.1), transparent 22%),
+        linear-gradient(180deg, rgba(15,23,42,0.08), rgba(15,23,42,0.02) 42%, rgba(15,23,42,0.18));
+      pointer-events: none;
+    }
+    .canvas-note {
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: rgba(245,247,253,0.78);
+      line-height: 1.72;
+      font-size: 14px;
+    }
+    .content {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 20px;
+    }
+    .tree-card,
+    .sidebar {
+      border-radius: 28px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .tree-card {
+      background: rgba(255,255,255,0.93);
+      color: var(--text-dark);
+      padding: 24px;
+    }
+    .tree-card h2,
+    .sidebar h2 {
+      margin: 0 0 12px;
+      font-size: 28px;
+    }
+    .tree-card p {
+      margin: 0 0 18px;
+      color: var(--muted-dark);
+      line-height: 1.75;
+    }
+    .stage-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(92, 134, 255, 0.12);
+      color: #2d58d5;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .tree-action {
+      border: none;
+      border-radius: 999px;
+      padding: 11px 16px;
+      font: inherit;
+      background: linear-gradient(135deg, #2d58d5, #5c86ff);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: var(--shadow-md);
+    }
+    .tree-board {
+      position: relative;
+      border-radius: 24px;
+      padding: 18px;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(92, 134, 255, 0.14), transparent 30%),
+        linear-gradient(180deg, #f8fbff, #eef4ff);
+      border: 1px solid rgba(20,32,51,0.08);
+      overflow: hidden;
+    }
+    .tree-board::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(115deg, transparent 0%, rgba(92, 134, 255, 0.06) 44%, transparent 58%);
+      transform: translateX(-100%);
+      animation: boardSweep 6s linear infinite;
+    }
+    .beam {
+      position: absolute;
+      left: -10%;
+      top: 34%;
+      width: 42%;
+      height: 120px;
+      background: linear-gradient(90deg, transparent, rgba(92,134,255,0.12), transparent);
+      filter: blur(10px);
+      transform: rotate(-10deg);
+      animation: beamSlide 5.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .particle-field {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .particle {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(92, 134, 255, 0.22);
+      box-shadow: 0 0 20px rgba(92,134,255,0.16);
+      animation: floatParticle linear infinite;
+    }
+    .particle:nth-child(1) { left: 8%; top: 68%; animation-duration: 8s; animation-delay: -1s; }
+    .particle:nth-child(2) { left: 18%; top: 22%; animation-duration: 7s; animation-delay: -4s; }
+    .particle:nth-child(3) { left: 30%; top: 74%; animation-duration: 9s; animation-delay: -2s; }
+    .particle:nth-child(4) { left: 42%; top: 16%; animation-duration: 6.5s; animation-delay: -5s; }
+    .particle:nth-child(5) { left: 54%; top: 62%; animation-duration: 8.5s; animation-delay: -2.5s; }
+    .particle:nth-child(6) { left: 66%; top: 24%; animation-duration: 7.8s; animation-delay: -3.2s; }
+    .particle:nth-child(7) { left: 78%; top: 70%; animation-duration: 8.2s; animation-delay: -4.4s; }
+    .particle:nth-child(8) { left: 86%; top: 18%; animation-duration: 6.8s; animation-delay: -1.7s; }
+    .tree-svg {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .edge-base {
+      stroke: #c5d2e6;
+      stroke-width: 8;
+      stroke-linecap: round;
+      opacity: 0.7;
+    }
+    .edge-flow {
+      stroke: rgba(92, 134, 255, 0.65);
+      stroke-width: 6;
+      stroke-linecap: round;
+      stroke-dasharray: 18 18;
+      stroke-dashoffset: 120;
+      opacity: 0;
+      animation: edgeFlow 2.8s linear infinite;
+    }
+    .edge-highlight {
+      opacity: 1;
+    }
+    .node-group {
+      transition: opacity 0.35s ease;
+      will-change: transform;
+    }
+    .node-body {
+      transition: transform 0.35s ease;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .node-group.focus .node-body {
+      transform: scale(1.05);
+    }
+    .node-halo {
+      fill: none;
+      stroke: rgba(92, 134, 255, 0.24);
+      stroke-width: 12;
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .node-group.focus .node-halo,
+    .node-group.conflict .node-halo {
+      opacity: 1;
+      animation: haloPulse 2.2s ease-out infinite;
+    }
+    .node-shape {
+      filter: drop-shadow(0 12px 18px rgba(18, 28, 48, 0.18));
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .node-group.inserted .node-body {
+      animation: insertBeat 1.8s ease-in-out infinite;
+    }
+    .node-group.conflict .node-body {
+      animation: conflictShake 2.4s ease-in-out infinite;
+    }
+    .node-label {
+      font-size: 18px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      fill: #ffffff;
+      pointer-events: none;
+    }
+    .callout-group {
+      transition: opacity 0.35s ease;
+      will-change: transform;
+      pointer-events: none;
+    }
+    .callout-body {
+      transform-box: fill-box;
+      transform-origin: center;
+      filter: drop-shadow(0 10px 20px rgba(31, 46, 77, 0.12));
+    }
+    .callout-group.active .callout-body {
+      animation: calloutFloat 2.8s ease-in-out infinite, calloutPulse 3.2s ease-in-out infinite;
+    }
+    .callout-group.muted {
+      opacity: 0.72;
+    }
+    .callout-chip {
+      stroke-width: 1;
+    }
+    .callout-chip.blue {
+      fill: rgba(234, 240, 255, 0.92);
+      stroke: rgba(118, 151, 231, 0.26);
+    }
+    .callout-chip.red {
+      fill: rgba(255, 240, 241, 0.94);
+      stroke: rgba(215, 67, 78, 0.2);
+    }
+    .callout-chip.green {
+      fill: rgba(238, 248, 241, 0.95);
+      stroke: rgba(50, 145, 97, 0.22);
+    }
+    .callout-text {
+      text-anchor: middle;
+      dominant-baseline: middle;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .callout-text.blue {
+      fill: #274273;
+    }
+    .callout-text.red {
+      fill: #9d2430;
+    }
+    .callout-text.green {
+      fill: #1f6a40;
+    }
+    .scene-tip {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(20,32,51,0.05);
+      border: 1px solid rgba(20,32,51,0.08);
+      color: var(--muted-dark);
+      line-height: 1.72;
+      min-height: 84px;
+    }
+    .legend-row {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .legend-card {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(20,32,51,0.04);
+      border: 1px solid rgba(20,32,51,0.08);
+    }
+    .legend-card strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+    .legend-card span {
+      display: block;
+      color: var(--muted-dark);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .sidebar {
+      padding: 22px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)),
+        rgba(9, 13, 22, 0.78);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text);
+    }
+    .sidebar p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.75;
+    }
+    .steps {
+      display: grid;
+      gap: 12px;
+    }
+    .step {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+    .step.active {
+      transform: translateX(-4px);
+      border-color: rgba(92, 134, 255, 0.34);
+      background: rgba(92, 134, 255, 0.12);
+    }
+    .step strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 15px;
+    }
+    .step span {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.68;
+    }
+    @keyframes boardSweep {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(120%); }
+    }
+    @keyframes beamSlide {
+      0%, 100% { transform: translateX(-12%) rotate(-10deg); opacity: 0.28; }
+      50% { transform: translateX(180%) rotate(-10deg); opacity: 0.7; }
+    }
+    @keyframes floatParticle {
+      0% { transform: translateY(0) scale(0.8); opacity: 0; }
+      15% { opacity: 1; }
+      85% { opacity: 0.9; }
+      100% { transform: translateY(-34px) scale(1.1); opacity: 0; }
+    }
+    @keyframes edgeFlow {
+      from { stroke-dashoffset: 120; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes haloPulse {
+      0% { stroke-width: 10; opacity: 0.32; }
+      70% { stroke-width: 26; opacity: 0; }
+      100% { opacity: 0; }
+    }
+    @keyframes insertBeat {
+      0%, 100% { transform: scale(1); }
+      45% { transform: scale(1.07); }
+    }
+    @keyframes conflictShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-2px); }
+      40% { transform: translateX(2px); }
+      60% { transform: translateX(-1px); }
+      80% { transform: translateX(1px); }
+    }
+    @keyframes calloutFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+    @keyframes calloutPulse {
+      0%, 100% { filter: drop-shadow(0 10px 20px rgba(31, 46, 77, 0.12)); }
+      50% { filter: drop-shadow(0 14px 26px rgba(83, 116, 196, 0.18)); }
+    }
+    @media (max-width: 980px) {
+      .hero-grid,
+      .content,
+      .meta,
+      .legend-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <div class="tag">数据结构动画</div>
+          <h1>红黑树插入修复</h1>
+          <p>当新插入的结点与父结点同为红色时，红黑树的性质会被破坏。下面通过一个具体例子，观察局部结构如何经过旋转与重新着色恢复平衡。</p>
+          <div class="meta">
+            <article class="meta-card">
+              <span>核心问题</span>
+              <strong>红红冲突</strong>
+            </article>
+            <article class="meta-card">
+              <span>关键操作</span>
+              <strong>旋转与着色</strong>
+            </article>
+            <article class="meta-card">
+              <span>学习目标</span>
+              <strong>恢复平衡</strong>
+            </article>
+          </div>
+        </div>
+        <aside class="canvas-column">
+          <div class="canvas-panel">
+            <canvas id="rive-canvas" width="800" height="480" aria-label="Rive motion canvas"></canvas>
+            <div class="canvas-overlay" aria-hidden="true"></div>
+          </div>
+          <div class="canvas-note">上方用于导入，下方展示一次完整的插入修复过程。</div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="content">
+      <article class="tree-card">
+        <h2>插入后的局部修复</h2>
+        <p>在这个例子中，插入 19 后，31 与 19 同为红色，出现红红相邻。观察这一局部结构怎样经过右旋与重新着色，重新满足红黑树的性质。</p>
+        <div class="stage-toolbar">
+          <div class="stage-pill" id="phase-pill">步骤一 · 插入并着红</div>
+          <button class="tree-action" type="button" id="replay-tree">重新播放</button>
+        </div>
+        <div class="tree-board" id="tree-board">
+          <div class="beam"></div>
+          <div class="particle-field" aria-hidden="true">
+            <span class="particle"></span>
+            <span class="particle"></span>
+            <span class="particle"></span>
+            <span class="particle"></span>
+            <span class="particle"></span>
+            <span class="particle"></span>
+            <span class="particle"></span>
+            <span class="particle"></span>
+          </div>
+          <svg class="tree-svg" viewBox="0 0 860 500" role="img" aria-label="红黑树局部结构">
+            <line id="edge-main-left" class="edge-base" x1="430" y1="90" x2="270" y2="200"></line>
+            <line id="edge-main-right" class="edge-base" x1="430" y1="90" x2="590" y2="200"></line>
+            <line id="edge-child-left" class="edge-base" x1="270" y1="200" x2="180" y2="330"></line>
+            <line id="edge-child-right" class="edge-base" x1="270" y1="200" x2="360" y2="330"></line>
+
+            <line id="flow-main-left" class="edge-flow" x1="430" y1="90" x2="270" y2="200"></line>
+            <line id="flow-main-right" class="edge-flow" x1="430" y1="90" x2="590" y2="200"></line>
+            <line id="flow-child-left" class="edge-flow" x1="270" y1="200" x2="180" y2="330"></line>
+            <line id="flow-child-right" class="edge-flow" x1="270" y1="200" x2="360" y2="330"></line>
+
+            <g id="node-38" class="node-group" transform="translate(430 90)">
+              <g class="node-body">
+                <circle class="node-halo" r="50"></circle>
+                <circle class="node-shape" r="44" fill="#11151b"></circle>
+                <text class="node-label">38</text>
+              </g>
+            </g>
+            <g id="node-31" class="node-group" transform="translate(270 200)">
+              <g class="node-body">
+                <circle class="node-halo" r="50"></circle>
+                <circle class="node-shape" r="44" fill="#d7434e"></circle>
+                <text class="node-label">31</text>
+              </g>
+            </g>
+            <g id="node-41" class="node-group" transform="translate(590 200)">
+              <g class="node-body">
+                <circle class="node-halo" r="50"></circle>
+                <circle class="node-shape" r="44" fill="#11151b"></circle>
+                <text class="node-label">41</text>
+              </g>
+            </g>
+            <g id="node-19" class="node-group inserted" transform="translate(180 330)">
+              <g class="node-body">
+                <circle class="node-halo" r="50"></circle>
+                <circle class="node-shape" r="44" fill="#d7434e"></circle>
+                <text class="node-label">19</text>
+              </g>
+            </g>
+            <g id="node-35" class="node-group" transform="translate(360 330)">
+              <g class="node-body">
+                <circle class="node-halo" r="50"></circle>
+                <circle class="node-shape" r="44" fill="#11151b"></circle>
+                <text class="node-label">35</text>
+              </g>
+            </g>
+
+            <g id="callout-root" class="callout-group" transform="translate(592 82)">
+              <g class="callout-body">
+                <rect class="callout-chip blue" x="-118" y="-21" width="236" height="42" rx="21"></rect>
+                <text class="callout-text blue">新的局部根必须保持黑色</text>
+              </g>
+            </g>
+            <g id="callout-insert" class="callout-group active" transform="translate(180 408)">
+              <g class="callout-body">
+                <rect class="callout-chip red" x="-118" y="-21" width="236" height="42" rx="21"></rect>
+                <text class="callout-text red">新插入的结点通常先着红</text>
+              </g>
+            </g>
+            <g id="callout-stabilize" class="callout-group muted" transform="translate(603 340)">
+              <g class="callout-body">
+                <rect class="callout-chip green" x="-134" y="-21" width="268" height="42" rx="21"></rect>
+                <text class="callout-text green">旋转并重新着色后恢复稳定</text>
+              </g>
+            </g>
+          </svg>
+        </div>
+        <div class="scene-tip" id="phase-description">
+          新插入的结点 19 先着红，因此当前路径上的黑高暂时保持不变。
+        </div>
+        <div class="legend-row">
+          <article class="legend-card">
+            <strong>当前焦点</strong>
+            <span>高亮结点表示这一阶段最需要重点观察的位置。</span>
+          </article>
+          <article class="legend-card">
+            <strong>结构变化</strong>
+            <span>动态连线帮助观察旋转前后父子关系的变化。</span>
+          </article>
+          <article class="legend-card">
+            <strong>修复结果</strong>
+            <span>完成全部步骤后，局部结构将重新满足红黑树的基本性质。</span>
+          </article>
+        </div>
+      </article>
+
+      <aside class="sidebar">
+        <h2>修复过程</h2>
+        <p>按照插入、判断、旋转、着色的顺序，理解一次典型的红黑树插入修复。</p>
+        <div class="steps">
+          <article class="step" data-step-card="0">
+            <strong>第一步 插入后先着红</strong>
+            <span>这样通常不会立即改变原有路径上的黑高。</span>
+          </article>
+          <article class="step" data-step-card="1">
+            <strong>第二步 判断是否出现红红相邻</strong>
+            <span>31 与 19 同为红色，因此局部结构已经违反红黑树性质。</span>
+          </article>
+          <article class="step" data-step-card="2">
+            <strong>第三步 通过右旋调整结构</strong>
+            <span>31 上升，38 下移，局部的父子关系重新组织。</span>
+          </article>
+          <article class="step" data-step-card="3">
+            <strong>第四步 重新着色并恢复性质</strong>
+            <span>新的局部根保持黑色，红红相邻消失，结构重新稳定。</span>
+          </article>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('rive-canvas');
+    const phasePill = document.getElementById('phase-pill');
+    const phaseDescription = document.getElementById('phase-description');
+    const replayTree = document.getElementById('replay-tree');
+    const stepCards = Array.from(document.querySelectorAll('[data-step-card]'));
+    const edgeIds = ['main-left', 'main-right', 'child-left', 'child-right'];
+    const nodeIds = ['38', '31', '41', '19', '35'];
+    const calloutIds = ['root', 'insert', 'stabilize'];
+    const nodeElements = Object.fromEntries(nodeIds.map((id) => [
+      id,
+      {
+        group: document.getElementById(`node-${id}`),
+        shape: document.querySelector(`#node-${id} .node-shape`)
+      }
+    ]));
+    const calloutElements = Object.fromEntries(calloutIds.map((id) => [
+      id,
+      document.getElementById(`callout-${id}`)
+    ]));
+    const edgeElements = Object.fromEntries(edgeIds.map((id) => [
+      id,
+      {
+        base: document.getElementById(`edge-${id}`),
+        flow: document.getElementById(`flow-${id}`)
+      }
+    ]));
+    let fallbackFrame = 0;
+    let fallbackHandle = null;
+    let riveInstance = null;
+    let phaseTimer = null;
+    let currentPhase = 0;
+    let sceneHandle = null;
+    let activeScene = null;
+
+    const initialScene = {
+      nodes: {
+        '38': { x: 430, y: 90, color: '#11151b' },
+        '31': { x: 270, y: 200, color: '#d7434e' },
+        '41': { x: 590, y: 200, color: '#11151b' },
+        '19': { x: 180, y: 330, color: '#d7434e' },
+        '35': { x: 360, y: 330, color: '#11151b' }
+      },
+      callouts: {
+        root: { x: 592, y: 82, opacity: 0.96 },
+        insert: { x: 180, y: 408, opacity: 0.96 },
+        stabilize: { x: 603, y: 340, opacity: 0.6 }
+      },
+      edges: {
+        'main-left': ['38', '31'],
+        'main-right': ['38', '41'],
+        'child-left': ['31', '19'],
+        'child-right': ['31', '35']
+      }
+    };
+
+    const rotatedScene = {
+      nodes: {
+        '31': { x: 430, y: 90, color: '#d7434e' },
+        '19': { x: 250, y: 220, color: '#d7434e' },
+        '38': { x: 610, y: 220, color: '#11151b' },
+        '35': { x: 520, y: 350, color: '#11151b' },
+        '41': { x: 700, y: 350, color: '#11151b' }
+      },
+      callouts: {
+        root: { x: 606, y: 82, opacity: 0.96 },
+        insert: { x: 240, y: 370, opacity: 0.84 },
+        stabilize: { x: 598, y: 426, opacity: 0.96 }
+      },
+      edges: {
+        'main-left': ['31', '19'],
+        'main-right': ['31', '38'],
+        'child-left': ['38', '35'],
+        'child-right': ['38', '41']
+      }
+    };
+
+    const stableScene = {
+      nodes: {
+        '31': { x: 430, y: 90, color: '#11151b' },
+        '19': { x: 250, y: 220, color: '#d7434e' },
+        '38': { x: 610, y: 220, color: '#d7434e' },
+        '35': { x: 520, y: 350, color: '#11151b' },
+        '41': { x: 700, y: 350, color: '#11151b' }
+      },
+      callouts: {
+        root: { x: 606, y: 82, opacity: 1 },
+        insert: { x: 228, y: 374, opacity: 0.74 },
+        stabilize: { x: 600, y: 424, opacity: 1 }
+      },
+      edges: {
+        'main-left': ['31', '19'],
+        'main-right': ['31', '38'],
+        'child-left': ['38', '35'],
+        'child-right': ['38', '41']
+      }
+    };
+
+    const phases = [
+      {
+        label: '步骤一 · 插入并着红',
+        description: '新插入的结点 19 先着红，因此这条路径上的黑高暂时保持不变。',
+        step: 0,
+        nodes: ['19'],
+        callouts: ['insert'],
+        edges: ['child-left'],
+        scene: initialScene
+      },
+      {
+        label: '步骤二 · 判断红红冲突',
+        description: '31 与 19 同为红色，出现红红相邻，局部结构已经违反红黑树性质。',
+        step: 1,
+        nodes: ['31', '19'],
+        callouts: ['insert'],
+        edges: ['main-left', 'child-left'],
+        scene: initialScene
+      },
+      {
+        label: '步骤三 · 执行右旋',
+        description: '围绕祖父结点 38 做右旋后，31 上升为新的局部根，其余结点的位置随之调整。',
+        step: 2,
+        nodes: ['38', '31', '19'],
+        callouts: ['stabilize'],
+        edges: ['main-left', 'main-right', 'child-left', 'child-right'],
+        scene: rotatedScene
+      },
+      {
+        label: '步骤四 · 重新着色',
+        description: '完成重新着色后，31 变为黑色，38 改为红色，局部结构重新满足红黑树性质。',
+        step: 3,
+        nodes: ['31', '38', '41'],
+        callouts: ['root', 'stabilize'],
+        edges: ['main-left', 'main-right', 'child-left', 'child-right'],
+        scene: stableScene
+      }
+    ];
+
+    function cloneScene(scene) {
+      return {
+        nodes: Object.fromEntries(Object.entries(scene.nodes).map(([id, node]) => [id, { ...node }])),
+        callouts: Object.fromEntries(Object.entries(scene.callouts).map(([id, callout]) => [id, { ...callout }])),
+        edges: Object.fromEntries(Object.entries(scene.edges).map(([id, pair]) => [id, [...pair]]))
+      };
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      const value = parseInt(clean, 16);
+      return {
+        r: (value >> 16) & 255,
+        g: (value >> 8) & 255,
+        b: value & 255
+      };
+    }
+
+    function rgbToHex({ r, g, b }) {
+      const part = (value) => value.toString(16).padStart(2, '0');
+      return `#${part(r)}${part(g)}${part(b)}`;
+    }
+
+    function lerp(start, end, progress) {
+      return start + (end - start) * progress;
+    }
+
+    function lerpColor(start, end, progress) {
+      const startRgb = hexToRgb(start);
+      const endRgb = hexToRgb(end);
+      return rgbToHex({
+        r: Math.round(lerp(startRgb.r, endRgb.r, progress)),
+        g: Math.round(lerp(startRgb.g, endRgb.g, progress)),
+        b: Math.round(lerp(startRgb.b, endRgb.b, progress))
+      });
+    }
+
+    function easeInOut(progress) {
+      return progress < 0.5
+        ? 2 * progress * progress
+        : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+    }
+
+    function renderScene(scene) {
+      nodeIds.forEach((id) => {
+        const element = nodeElements[id];
+        const node = scene.nodes[id];
+        if (!element || !node) {
+          return;
+        }
+        element.group.setAttribute('transform', `translate(${node.x} ${node.y})`);
+        element.shape.setAttribute('fill', node.color);
+      });
+
+      edgeIds.forEach((id) => {
+        const pair = scene.edges[id];
+        if (!pair) {
+          return;
+        }
+        const [fromId, toId] = pair;
+        const from = scene.nodes[fromId];
+        const to = scene.nodes[toId];
+        if (!from || !to) {
+          return;
+        }
+        [edgeElements[id].base, edgeElements[id].flow].forEach((line) => {
+          line.setAttribute('x1', from.x);
+          line.setAttribute('y1', from.y);
+          line.setAttribute('x2', to.x);
+          line.setAttribute('y2', to.y);
+        });
+      });
+
+      calloutIds.forEach((id) => {
+        const element = calloutElements[id];
+        const callout = scene.callouts[id];
+        if (!element || !callout) {
+          return;
+        }
+        element.setAttribute('transform', `translate(${callout.x} ${callout.y})`);
+        element.setAttribute('opacity', callout.opacity);
+      });
+    }
+
+    function animateScene(nextScene) {
+      const targetScene = cloneScene(nextScene);
+      if (!activeScene) {
+        activeScene = cloneScene(targetScene);
+        renderScene(activeScene);
+        return;
+      }
+
+      const fromScene = cloneScene(activeScene);
+      cancelAnimationFrame(sceneHandle);
+      const start = performance.now();
+      const duration = 880;
+
+      function frame(now) {
+        const raw = Math.min((now - start) / duration, 1);
+        const progress = easeInOut(raw);
+        const mixedScene = {
+          nodes: {},
+          callouts: {},
+          edges: targetScene.edges
+        };
+
+        nodeIds.forEach((id) => {
+          const from = fromScene.nodes[id];
+          const to = targetScene.nodes[id];
+          mixedScene.nodes[id] = {
+            x: lerp(from.x, to.x, progress),
+            y: lerp(from.y, to.y, progress),
+            color: lerpColor(from.color, to.color, progress)
+          };
+        });
+
+        calloutIds.forEach((id) => {
+          const from = fromScene.callouts[id];
+          const to = targetScene.callouts[id];
+          mixedScene.callouts[id] = {
+            x: lerp(from.x, to.x, progress),
+            y: lerp(from.y, to.y, progress),
+            opacity: lerp(from.opacity, to.opacity, progress)
+          };
+        });
+
+        renderScene(mixedScene);
+        if (raw < 1) {
+          sceneHandle = requestAnimationFrame(frame);
+          return;
+        }
+        activeScene = cloneScene(targetScene);
+        renderScene(activeScene);
+      }
+
+      sceneHandle = requestAnimationFrame(frame);
+    }
+
+    function fitCanvas() {
+      const ratio = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) {
+        return;
+      }
+      canvas.width = Math.round(rect.width * ratio);
+      canvas.height = Math.round(rect.height * ratio);
+    }
+
+    function applyPhase(index) {
+      currentPhase = index;
+      const phase = phases[index];
+      phasePill.textContent = phase.label;
+      phaseDescription.textContent = phase.description;
+      animateScene(phase.scene);
+
+      calloutIds.forEach((id) => {
+        const callout = calloutElements[id];
+        callout.classList.toggle('active', phase.callouts.includes(id));
+        callout.classList.toggle('muted', !phase.callouts.includes(id));
+      });
+
+      stepCards.forEach((card, cardIndex) => {
+        card.classList.toggle('active', cardIndex === phase.step);
+      });
+
+      nodeIds.forEach((id) => {
+        const node = document.getElementById(`node-${id}`);
+        node.classList.remove('focus', 'conflict');
+      });
+      edgeIds.forEach((id) => {
+        const flow = document.getElementById(`flow-${id}`);
+        flow.classList.remove('edge-highlight');
+      });
+
+      phase.nodes.forEach((id) => {
+        const node = document.getElementById(`node-${id}`);
+        if (node) {
+          node.classList.add('focus');
+        }
+      });
+      if (index === 1) {
+        ['31', '19'].forEach((id) => {
+          const node = document.getElementById(`node-${id}`);
+          if (node) {
+            node.classList.add('conflict');
+          }
+        });
+      }
+      phase.edges.forEach((id) => {
+        const flow = document.getElementById(`flow-${id}`);
+        if (flow) {
+          flow.classList.add('edge-highlight');
+        }
+      });
+    }
+
+    function startPhaseLoop() {
+      clearInterval(phaseTimer);
+      applyPhase(0);
+      phaseTimer = setInterval(() => {
+        const next = (currentPhase + 1) % phases.length;
+        applyPhase(next);
+      }, 2600);
+    }
+
+    replayTree.addEventListener('click', () => {
+      startPhaseLoop();
+    });
+
+    function startFallback() {
+      fitCanvas();
+      const ctx = canvas.getContext('2d');
+      const ratio = window.devicePixelRatio || 1;
+      cancelAnimationFrame(fallbackHandle);
+
+      function draw() {
+        fallbackFrame += 1;
+        const width = canvas.width;
+        const height = canvas.height;
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = '#101827';
+        ctx.fillRect(0, 0, width, height);
+
+        const halo = ctx.createRadialGradient(width * 0.52, height * 0.34, 20, width * 0.52, height * 0.34, width * 0.44);
+        halo.addColorStop(0, 'rgba(220,38,38,0.28)');
+        halo.addColorStop(1, 'rgba(220,38,38,0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, width, height);
+
+        for (let i = 0; i < 14; i += 1) {
+          const px = ((i * 73) + fallbackFrame * 1.4) % width;
+          const py = (height * 0.2) + Math.sin((fallbackFrame + i * 14) / 24) * 26 + i * 9;
+          ctx.beginPath();
+          ctx.fillStyle = 'rgba(92,134,255,0.18)';
+          ctx.arc(px, py, 4 * ratio, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const nodes = [
+          { x: 0.5, y: 0.18, label: '38', color: '#111827' },
+          { x: 0.3, y: 0.46, label: '31', color: '#dc2626' },
+          { x: 0.7, y: 0.46, label: '41', color: '#111827' },
+          { x: 0.2, y: 0.75, label: '19', color: '#dc2626' },
+          { x: 0.42, y: 0.75, label: '35', color: '#111827' }
+        ];
+        const edges = [[0, 1], [0, 2], [1, 3], [1, 4]];
+
+        ctx.lineWidth = 4 * ratio;
+        edges.forEach(([from, to], index) => {
+          const fromNode = nodes[from];
+          const toNode = nodes[to];
+          ctx.beginPath();
+          ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+          ctx.moveTo(fromNode.x * width, fromNode.y * height);
+          ctx.lineTo(toNode.x * width, toNode.y * height);
+          ctx.stroke();
+
+          const t = ((fallbackFrame / 90) + index * 0.18) % 1;
+          const fx = fromNode.x + (toNode.x - fromNode.x) * t;
+          const fy = fromNode.y + (toNode.y - fromNode.y) * t;
+          ctx.beginPath();
+          ctx.fillStyle = 'rgba(92,134,255,0.52)';
+          ctx.arc(fx * width, fy * height, 6 * ratio, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        nodes.forEach((node, index) => {
+          const pulse = 1 + Math.sin((fallbackFrame + index * 20) / 18) * 0.06;
+          const x = node.x * width;
+          const y = node.y * height;
+          const radius = 34 * ratio * pulse;
+
+          if (index === 1 || index === 3) {
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(220,38,38,0.22)';
+            ctx.lineWidth = 10 * ratio;
+            ctx.arc(x, y, radius + 8 * ratio, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.beginPath();
+          ctx.fillStyle = node.color;
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `${18 * ratio}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(node.label, x, y);
+        });
+        fallbackHandle = requestAnimationFrame(draw);
+      }
+
+      draw();
+    }
+
+    async function bootRive() {
+      try {
+        fitCanvas();
+        const rive = await import('https://unpkg.com/@rive-app/canvas?module');
+        riveInstance = new rive.Rive({
+          src: 'https://cdn.rive.app/animations/vehicles.riv',
+          canvas,
+          autoplay: true,
+          stateMachines: 'bumpy',
+          layout: new rive.Layout({
+            fit: rive.Fit.Cover,
+            alignment: rive.Alignment.Center
+          }),
+          onLoad: () => {
+            if (typeof riveInstance.resizeDrawingSurfaceToCanvas === 'function') {
+              riveInstance.resizeDrawingSurfaceToCanvas();
+            }
+          }
+        });
+      } catch (error) {
+        startFallback();
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      fitCanvas();
+      if (riveInstance && typeof riveInstance.resizeDrawingSurfaceToCanvas === 'function') {
+        riveInstance.resizeDrawingSurfaceToCanvas();
+      }
+    });
+
+    activeScene = cloneScene(initialScene);
+    renderScene(activeScene);
+    startPhaseLoop();
+    bootRive();
+  </script>
+</body>
+</html>

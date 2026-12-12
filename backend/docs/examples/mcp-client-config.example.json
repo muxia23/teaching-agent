@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "teaching-agent-generation": {
+      "command": "/absolute/path/to/backend/scripts/docker-mcp-stdio.sh",
+      "cwd": "/absolute/path/to/backend",
+      "env": {
+        "PPT_MCP_BEARER_ENABLED": "true",
+        "PPT_MCP_BEARER_TOKEN": "replace-with-access-token"
+      }
+    }
+  }
+}

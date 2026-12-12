@@ -1,0 +1,91 @@
+{
+  "project": {
+    "projectId": "proj_demo_001",
+    "name": "古诗词导学",
+    "subject": "语文",
+    "gradeLevel": "七年级",
+    "semester": "上学期",
+    "chapterTitle": "古诗三首",
+    "description": "围绕古诗词意象与情感表达设计课堂教学。",
+    "tags": ["语文", "古诗", "课件"]
+  },
+  "generation": {
+    "generationJobId": "gj_demo_002",
+    "jobType": "SLIDE_DECK",
+    "outputType": "COURSEWARE",
+    "title": "古诗词导学课件",
+    "status": "PENDING",
+    "createdBy": "usr_demo_teacher",
+    "sourceSelection": {
+      "materialIds": ["mat_demo_001"],
+      "fragmentIds": ["frag_demo_001"],
+      "transcriptionSessionIds": [],
+      "transcriptSegmentIds": [],
+      "includeTranscript": false,
+      "includeReferenceMaterial": true,
+      "keywordRecallUsed": false,
+      "keyword": null,
+      "materialCount": 1,
+      "fragmentCount": 1,
+      "transcriptCount": 0,
+      "totalSourceCount": 2,
+      "warnings": [],
+      "resolutionMode": "EXPLICIT_SELECTION",
+      "searchBackend": "ELASTICSEARCH"
+    }
+  },
+  "contentProfile": {
+    "language": "zh-CN",
+    "tone": "teaching"
+  },
+  "renderOptions": {
+    "slideCountHint": "6-8",
+    "extraInstructions": "适合导出可编辑 PPTX。"
+  },
+  "selectedMaterials": [
+    {
+      "materialId": "mat_demo_001",
+      "materialType": "DOCUMENT",
+      "title": "教材节选",
+      "fileName": "lesson.pdf",
+      "fileType": "pdf",
+      "mimeType": "application/pdf",
+      "language": "zh",
+      "parseStatus": "PARSED",
+      "description": "古诗词教材片段",
+      "tags": ["教材", "课件"],
+      "pageCount": 12,
+      "slideCount": null,
+      "durationSeconds": null
+    }
+  ],
+  "selectedFragments": [
+    {
+      "fragmentId": "frag_demo_001",
+      "materialId": "mat_demo_001",
+      "materialTitle": "教材节选",
+      "sourceType": "DOCUMENT",
+      "fragmentType": "PARAGRAPH",
+      "sequenceNo": 1,
+      "snippet": "通过意象赏析引导学生理解诗人的情感。",
+      "contentSummary": "意象赏析",
+      "contentText": "通过意象赏析引导学生理解诗人的情感。",
+      "anchorJson": "{\"page\":2}",
+      "locationLabel": "第2页",
+      "pageNumber": 2,
+      "slideNumber": null,
+      "timestampStartMs": null,
+      "timestampEndMs": null,
+      "score": 0.95
+    }
+  ],
+  "selectedTranscriptSegments": [],
+  "styleRequirements": {
+    "targetFormat": "MARKDOWN",
+    "language": "zh-CN",
+    "audience": "七年级",
+    "tone": "teaching",
+    "lengthHint": "6 slides",
+    "extraInstructions": "输出幻灯片大纲 JSON。"
+  }
+}

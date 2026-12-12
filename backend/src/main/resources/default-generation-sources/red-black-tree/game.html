@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>红黑树训练营</title>
+  <style>
+    :root {
+      --bg:
+        radial-gradient(circle at top, rgba(208, 55, 67, 0.22), transparent 24%),
+        radial-gradient(circle at bottom right, rgba(93, 125, 255, 0.12), transparent 28%),
+        linear-gradient(145deg, #0d1117 0%, #121824 52%, #1a1117 100%);
+      --panel: rgba(14, 18, 29, 0.76);
+      --panel-strong: rgba(18, 24, 38, 0.92);
+      --line: rgba(255, 255, 255, 0.08);
+      --line-strong: rgba(255, 255, 255, 0.14);
+      --text: #f3f5fb;
+      --muted: rgba(243, 245, 251, 0.72);
+      --accent: #e14b57;
+      --accent-2: #8aa6ff;
+      --accent-3: #5ce0a0;
+      --good: #43c37c;
+      --warn: #ffcc66;
+      --bad: #ff7a7a;
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .shell {
+      width: min(1280px, 100%);
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      padding: 30px;
+      background:
+        linear-gradient(135deg, rgba(225, 75, 87, 0.18), transparent 34%),
+        linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)),
+        rgba(10, 14, 24, 0.86);
+      box-shadow: var(--shadow);
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -80px;
+      top: -80px;
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(225, 75, 87, 0.32), transparent 68%);
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(225, 75, 87, 0.12);
+      color: #ffd9dc;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .hero h1 {
+      margin: 16px 0 12px;
+      font-size: clamp(34px, 5vw, 58px);
+      line-height: 1.04;
+    }
+    .hero p {
+      margin: 0;
+      max-width: 800px;
+      color: var(--muted);
+      line-height: 1.82;
+      font-size: 16px;
+    }
+    .hero-grid {
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 16px 18px;
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(12px);
+    }
+    .stat strong {
+      display: block;
+      font-size: 28px;
+      margin-bottom: 6px;
+    }
+    .stat span {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .arena {
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+      gap: 20px;
+    }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+    .sidebar {
+      padding: 20px;
+      display: grid;
+      gap: 18px;
+      align-content: start;
+    }
+    .sidebar h2,
+    .content h2 {
+      margin: 0;
+      font-size: 22px;
+    }
+    .sidebar p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.75;
+      font-size: 14px;
+    }
+    .mode-list {
+      display: grid;
+      gap: 12px;
+    }
+    .mode-card {
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .mode-card:hover,
+    .mode-card.active {
+      transform: translateY(-2px);
+      border-color: rgba(138, 166, 255, 0.45);
+      background: rgba(138, 166, 255, 0.1);
+    }
+    .mode-card.done {
+      border-color: rgba(92, 224, 160, 0.44);
+      background: rgba(92, 224, 160, 0.1);
+    }
+    .mode-card strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 16px;
+    }
+    .mode-card span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .meta,
+    .tips {
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--line);
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .meta-row strong {
+      color: var(--text);
+    }
+    .tips strong {
+      font-size: 15px;
+    }
+    .tips span {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .content {
+      padding: 22px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .pill {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .canvas {
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 24px;
+      min-height: 620px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 30%),
+        var(--panel-strong);
+    }
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 30px;
+    }
+    .section-lead {
+      margin: 0 0 24px;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+    .sub-grid {
+      display: grid;
+      gap: 16px;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 18px;
+    }
+    .card {
+      padding: 18px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--line);
+    }
+    .card strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 18px;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.72;
+      font-size: 14px;
+    }
+    .tree-stage {
+      display: grid;
+      gap: 18px;
+    }
+    .tree-panel {
+      padding: 18px;
+      border-radius: 22px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--line);
+    }
+    .tree-panel svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .path-actions,
+    .action-grid,
+    .summary-grid {
+      display: grid;
+      gap: 12px;
+    }
+    .path-actions {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .action-grid {
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    }
+    .primary-button,
+    .ghost-button,
+    .action-button,
+    .tree-node-button,
+    .memory-card,
+    .rule-chip {
+      border: 1px solid transparent;
+      border-radius: 18px;
+      font: inherit;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    .primary-button,
+    .ghost-button,
+    .action-button,
+    .tree-node-button,
+    .rule-chip {
+      cursor: pointer;
+    }
+    .primary-button:hover,
+    .ghost-button:hover,
+    .action-button:hover,
+    .tree-node-button:hover,
+    .memory-card:hover,
+    .rule-chip:hover {
+      transform: translateY(-1px);
+    }
+    .primary-button {
+      padding: 12px 18px;
+      background: linear-gradient(135deg, var(--accent), #ff7b63);
+      color: #fff;
+    }
+    .ghost-button {
+      padding: 12px 18px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      border-color: var(--line);
+    }
+    .action-button {
+      width: 100%;
+      text-align: left;
+      padding: 16px 18px;
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      border-color: var(--line);
+    }
+    .action-button.selected,
+    .rule-chip.assigned {
+      border-color: rgba(138, 166, 255, 0.6);
+      background: rgba(138, 166, 255, 0.16);
+    }
+    .feedback {
+      margin-top: 18px;
+      padding: 16px 18px;
+      border-radius: 18px;
+      display: none;
+      line-height: 1.75;
+      border: 1px solid var(--line);
+    }
+    .feedback.show { display: block; }
+    .feedback.good {
+      background: rgba(67, 195, 124, 0.12);
+      border-color: rgba(67, 195, 124, 0.35);
+      color: #baf0cf;
+    }
+    .feedback.warn {
+      background: rgba(255, 204, 102, 0.12);
+      border-color: rgba(255, 204, 102, 0.35);
+      color: #ffe3a0;
+    }
+    .feedback.bad {
+      background: rgba(255, 122, 122, 0.12);
+      border-color: rgba(255, 122, 122, 0.35);
+      color: #ffc1c1;
+    }
+    .footer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 22px;
+    }
+    .trail {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .target-banner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      margin: 0 0 22px;
+      padding: 16px 18px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--line);
+    }
+    .target-copy strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.8);
+    }
+    .target-copy span {
+      display: block;
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 14px;
+    }
+    .target-chip {
+      min-width: 108px;
+      padding: 12px 16px;
+      border-radius: 18px;
+      text-align: center;
+      background: linear-gradient(135deg, rgba(225, 75, 87, 0.18), rgba(138, 166, 255, 0.16));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.18);
+    }
+    .target-chip span {
+      display: block;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.78);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .target-chip strong {
+      display: block;
+      font-size: 34px;
+      color: #fff;
+      line-height: 1;
+    }
+    .trail-step {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(138,166,255,0.12);
+      color: #d6e0ff;
+      font-size: 13px;
+    }
+    .queue {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .queue-chip {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .memory-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .memory-card {
+      min-height: 120px;
+      background: rgba(255,255,255,0.04);
+      border-color: var(--line);
+      color: var(--text);
+      padding: 12px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      cursor: pointer;
+    }
+    .memory-card.flipped,
+    .memory-card.matched {
+      border-color: rgba(138, 166, 255, 0.55);
+      background: rgba(138,166,255,0.16);
+    }
+    .memory-card.matched {
+      border-color: rgba(92,224,160,0.55);
+      background: rgba(92,224,160,0.16);
+    }
+    .memory-card span {
+      line-height: 1.65;
+      font-size: 14px;
+    }
+    .balance-grid {
+      display: grid;
+      gap: 16px;
+    }
+    .balance-layout {
+      display: grid;
+      gap: 16px;
+    }
+    .balance-info-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .balance-mini-card {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--line);
+    }
+    .balance-mini-card strong {
+      display: block;
+      margin-bottom: 10px;
+      font-size: 16px;
+    }
+    .balance-mini-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.68;
+      font-size: 13px;
+    }
+    .balance-tree-board {
+      position: relative;
+      min-height: 392px;
+      padding: 12px 14px;
+      border-radius: 24px;
+      background:
+        radial-gradient(circle at top, rgba(138,166,255,0.1), transparent 36%),
+        rgba(255,255,255,0.03);
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+    .balance-tree-svg {
+      width: 100%;
+      height: 100%;
+      min-height: 360px;
+      display: block;
+    }
+    .balance-tree-svg .edge {
+      stroke: rgba(255,255,255,0.16);
+      stroke-width: 16;
+      stroke-linecap: round;
+    }
+    .balance-tree-svg .node-group {
+      cursor: pointer;
+    }
+    .balance-tree-svg .node-core {
+      transition: transform 0.18s ease, filter 0.18s ease;
+    }
+    .balance-tree-svg .node-group:hover .node-core {
+      transform: scale(1.04);
+      filter: brightness(1.06);
+    }
+    .balance-tree-svg .node-shadow {
+      fill: rgba(0, 0, 0, 0.18);
+    }
+    .balance-tree-svg .node.red {
+      fill: #d84a55;
+      stroke: rgba(255,255,255,0.14);
+      stroke-width: 2;
+    }
+    .balance-tree-svg .node.black {
+      fill: #121821;
+      stroke: rgba(255,255,255,0.14);
+      stroke-width: 2;
+    }
+    .balance-tree-svg .node-value {
+      fill: #ffffff;
+      font-size: 30px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      pointer-events: none;
+    }
+    .balance-tree-svg .node-caption-bg {
+      fill: rgba(255,255,255,0.05);
+      stroke: rgba(255,255,255,0.08);
+      stroke-width: 1.5;
+    }
+    .balance-tree-svg .node-caption {
+      fill: rgba(243,245,251,0.78);
+      font-size: 15px;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      pointer-events: none;
+    }
+    .rule-board {
+      display: grid;
+      grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
+      gap: 18px;
+    }
+    .rule-bank,
+    .drop-grid {
+      display: grid;
+      gap: 12px;
+    }
+    .rule-chip {
+      padding: 14px 16px;
+      background: rgba(255,255,255,0.04);
+      border-color: var(--line);
+      color: var(--text);
+      text-align: left;
+    }
+    .rule-chip.selected {
+      border-color: rgba(225, 75, 87, 0.52);
+      background: rgba(225, 75, 87, 0.14);
+    }
+    .drop-zone {
+      min-height: 92px;
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px dashed rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.03);
+    }
+    .drop-zone.over {
+      border-color: rgba(138,166,255,0.55);
+      background: rgba(138,166,255,0.1);
+    }
+    .drop-zone.ready {
+      border-color: rgba(225, 75, 87, 0.45);
+      background: rgba(225, 75, 87, 0.08);
+    }
+    .drop-zone strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 15px;
+    }
+    .drop-zone span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .drop-assigned {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(138,166,255,0.14);
+      color: #dbe4ff;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .status-list {
+      display: grid;
+      gap: 10px;
+    }
+    .height-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .height-chip {
+      padding: 12px 12px 10px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--line);
+    }
+    .height-chip span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+    .height-chip strong {
+      display: block;
+      font-size: 20px;
+      color: var(--text);
+    }
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .status-row.pass strong {
+      color: #baf0cf;
+    }
+    .status-row.fail strong {
+      color: #ffc1c1;
+    }
+    .summary-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-top: 18px;
+    }
+    .summary-card {
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .summary-card strong {
+      display: block;
+      font-size: 24px;
+      margin-bottom: 6px;
+    }
+    .summary-card span {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    @media (max-width: 1080px) {
+      .hero-grid,
+      .arena,
+      .split,
+      .rule-board,
+      .summary-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 760px) {
+      .hero-grid,
+      .path-actions,
+      .memory-grid,
+      .height-grid,
+      .balance-info-grid {
+        grid-template-columns: 1fr;
+      }
+      .canvas {
+        min-height: auto;
+      }
+      .balance-tree-board {
+        min-height: 332px;
+        padding: 10px 8px;
+      }
+      .balance-tree-svg {
+        min-height: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <div class="badge">HTML5 Red-Black Tree Arcade</div>
+      <h1>红黑树训练营</h1>
+      <p>这是一套围绕红黑树设计的五玩法互动训练场。你将依次完成路径冲刺、旋转工坊、记忆翻牌、颜色平衡和规则拖拽五种小游戏，从“知道规则”走到“能在局部结构里做出判断”。</p>
+      <div class="hero-grid">
+        <article class="stat">
+          <strong>5</strong>
+          <span>独立玩法模式，覆盖插入路径、旋转修复、记忆理解、着色约束与规则匹配。</span>
+        </article>
+        <article class="stat">
+          <strong>240s</strong>
+          <span>全局限时闯关，支持课堂投屏、分组挑战和学生自测。</span>
+        </article>
+        <article class="stat">
+          <strong>100</strong>
+          <span>满分训练，五关全部完成可获得红黑树守护者评级。</span>
+        </article>
+        <article class="stat">
+          <strong>Real Play</strong>
+          <span>五种不同交互机制组成的可运行小游戏合集。</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="arena">
+      <aside class="panel sidebar">
+        <div>
+          <h2>关卡菜单</h2>
+          <p>每个关卡对应红黑树学习中的一个关键能力。你可以按顺序闯关，也可以切换到任意未完成模式先练习。</p>
+        </div>
+        <div class="mode-list" id="modeList"></div>
+        <div class="meta">
+          <div class="meta-row"><span>总分</span><strong id="scoreValue">0</strong></div>
+          <div class="meta-row"><span>剩余时间</span><strong id="timerValue">240 秒</strong></div>
+          <div class="meta-row"><span>当前进度</span><strong id="progressValue">0 / 5</strong></div>
+          <div class="meta-row"><span>最佳连击</span><strong id="comboValue">0</strong></div>
+        </div>
+        <div class="tips">
+          <strong>当前关卡提示</strong>
+          <span id="modeHint">优先完成路径冲刺，先把“插入值怎么走”这件事变成直觉。</span>
+        </div>
+      </aside>
+
+      <section class="panel content">
+        <div class="toolbar">
+          <h2>红黑树真实练习场</h2>
+          <div class="pill-group">
+            <div class="pill">路径冲刺</div>
+            <div class="pill">旋转工坊</div>
+            <div class="pill">记忆翻牌</div>
+            <div class="pill">颜色平衡</div>
+            <div class="pill">规则拖拽</div>
+          </div>
+        </div>
+        <div class="canvas" id="gameCanvas"></div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const pathRounds = [
+      {
+        value: 19,
+        steps: [
+          { node: 38, direction: "left" },
+          { node: 22, direction: "left" },
+          { node: 12, direction: "right" }
+        ]
+      },
+      {
+        value: 44,
+        steps: [
+          { node: 38, direction: "right" },
+          { node: 50, direction: "left" }
+        ]
+      },
+      {
+        value: 60,
+        steps: [
+          { node: 38, direction: "right" },
+          { node: 50, direction: "right" }
+        ]
+      }
+    ];
+
+    const memorySeed = [
+      { pair: "p1", text: "根节点必须是黑色", side: "rule" },
+      { pair: "p1", text: "保证顶层结构稳定", side: "reason" },
+      { pair: "p2", text: "红节点不能相连", side: "rule" },
+      { pair: "p2", text: "避免局部出现过长红链", side: "reason" },
+      { pair: "p3", text: "任一路径黑高一致", side: "rule" },
+      { pair: "p3", text: "直接限制树高度失控", side: "reason" },
+      { pair: "p4", text: "插入新节点默认设红", side: "rule" },
+      { pair: "p4", text: "尽量少破坏路径黑节点数", side: "reason" }
+    ];
+
+    const dragRules = [
+      { id: "rule-red-red", label: "红节点不能相连" },
+      { id: "rule-root-black", label: "根节点必须黑色" },
+      { id: "rule-black-height", label: "任一路径黑高一致" },
+      { id: "rule-insert-red", label: "插入新节点先染红" }
+    ];
+
+    const dragTargets = [
+      { id: "target-red-red", scenario: "31 与 19 同为红色，形成局部冲突。", ruleId: "rule-red-red" },
+      { id: "target-root-black", scenario: "如果根节点被染成红色，整棵树顶层约束立即失效。", ruleId: "rule-root-black" },
+      { id: "target-black-height", scenario: "左右两条路径包含的黑节点数量不同，树高将失去稳定上界。", ruleId: "rule-black-height" },
+      { id: "target-insert-red", scenario: "新插入节点要尽量少破坏路径上的黑节点计数。", ruleId: "rule-insert-red" }
+    ];
+
+    const modes = [
+      {
+        id: "path-runner",
+        title: "路径冲刺",
+        description: "根据插入值，连续做出左/右决策，把新节点送到正确位置。",
+        hint: "观察当前节点值和目标值的大小关系，像真正的 BST 插入一样一层层往下走。"
+      },
+      {
+        id: "rotation-lab",
+        title: "旋转工坊",
+        description: "为局部冲突排出正确的修复动作序列。",
+        hint: "先判断是左左、左右、右右还是右左，再决定旋转方向和是否需要变色。"
+      },
+      {
+        id: "memory-flip",
+        title: "记忆翻牌",
+        description: "匹配红黑树性质与它们背后的结构作用。",
+        hint: "别急着开第二张，先记住已经翻开的规则和解释出现在哪里。"
+      },
+      {
+        id: "color-balance",
+        title: "颜色平衡",
+        description: "点击节点切换红/黑颜色，让整棵树同时满足三条核心约束。",
+        hint: "根黑、红不相邻、黑高一致，三条都通过才算完成这一关。"
+      },
+      {
+        id: "rule-drag",
+        title: "规则拖拽",
+        description: "把规则拖到对应情境上，建立“看到现象就想到约束”的反应。",
+        hint: "先看情境描述是在谈颜色冲突、根稳定，还是路径黑节点数量。"
+      }
+    ];
+
+    const state = {
+      activeMode: "path-runner",
+      score: 0,
+      completed: new Set(),
+      combo: 0,
+      bestCombo: 0,
+      timeLeft: 240,
+      timerId: null,
+      pathRunner: {
+        round: 0,
+        step: 0,
+        trail: [],
+        feedback: ""
+      },
+      rotationLab: {
+        queue: [],
+        feedback: ""
+      },
+      memoryFlip: {
+        cards: buildMemoryDeck(),
+        flipped: [],
+        matched: [],
+        lock: false,
+        moves: 0,
+        feedback: ""
+      },
+      colorBalance: {
+        colors: {
+          root: "red",
+          left: "red",
+          right: "black",
+          leftLeft: "black",
+          leftRight: "red",
+          rightLeft: "red",
+          rightRight: "black"
+        },
+        feedback: ""
+      },
+      ruleDrag: {
+        assignments: {},
+        dragging: null,
+        selectedRule: null,
+        feedback: ""
+      }
+    };
+
+    const rotationGoal = ["RIGHT_ROTATE", "RECOLOR"];
+
+    const modeList = document.getElementById("modeList");
+    const gameCanvas = document.getElementById("gameCanvas");
+    const scoreValue = document.getElementById("scoreValue");
+    const timerValue = document.getElementById("timerValue");
+    const progressValue = document.getElementById("progressValue");
+    const comboValue = document.getElementById("comboValue");
+    const modeHint = document.getElementById("modeHint");
+
+    function buildMemoryDeck() {
+      return shuffle(memorySeed.map((card, index) => ({
+        ...card,
+        id: `m${index + 1}`
+      })));
+    }
+
+    function shuffle(list) {
+      return list
+        .map((value) => ({ value, key: Math.random() }))
+        .sort((a, b) => a.key - b.key)
+        .map((entry) => entry.value);
+    }
+
+    function currentMode() {
+      return modes.find((mode) => mode.id === state.activeMode);
+    }
+
+    function renderModeList() {
+      modeList.innerHTML = modes.map((mode) => {
+        const active = state.activeMode === mode.id;
+        const done = state.completed.has(mode.id);
+        return `
+          <button class="mode-card ${active ? "active" : ""} ${done ? "done" : ""}" data-mode-switch="${mode.id}">
+            <strong>${done ? "已完成 · " : ""}${mode.title}</strong>
+            <span>${mode.description}</span>
+          </button>
+        `;
+      }).join("");
+      modeHint.textContent = currentMode().hint;
+    }
+
+    function updateMeta() {
+      scoreValue.textContent = state.score;
+      timerValue.textContent = `${state.timeLeft} 秒`;
+      progressValue.textContent = `${state.completed.size} / ${modes.length}`;
+      comboValue.textContent = state.bestCombo;
+    }
+
+    function renderCanvas() {
+      if (state.completed.size === modes.length) {
+        renderSummary(true);
+        return;
+      }
+      switch (state.activeMode) {
+        case "path-runner":
+          renderPathRunner();
+          return;
+        case "rotation-lab":
+          renderRotationLab();
+          return;
+        case "memory-flip":
+          renderMemoryFlip();
+          return;
+        case "color-balance":
+          renderColorBalance();
+          return;
+        case "rule-drag":
+          renderRuleDrag();
+          return;
+        default:
+          gameCanvas.innerHTML = "";
+      }
+    }
+
+    function renderPathRunner() {
+      const round = pathRounds[state.pathRunner.round];
+      const currentStep = round.steps[state.pathRunner.step];
+      gameCanvas.innerHTML = `
+        <h3 class="section-title">路径冲刺</h3>
+        <div class="target-banner">
+          <div class="target-copy">
+            <strong>目标值</strong>
+            <span>把插入值送到正确位置，像真正执行 BST 插入一样，每一步都决定向左还是向右。</span>
+          </div>
+          <div class="target-chip">
+            <span>Target</span>
+            <strong>${round.value}</strong>
+          </div>
+        </div>
+        <p class="section-lead">当前来到节点 <strong>${currentStep.node}</strong>，判断目标值应该向左还是向右继续推进。</p>
+        <div class="split">
+          <div class="sub-grid">
+            <section class="card">
+              <strong>当前判断</strong>
+              <p>节点 <strong>${currentStep.node}</strong> 与目标值 <strong>${round.value}</strong> 比较后，下一步应当选择正确方向。</p>
+              <div class="trail">
+                ${state.pathRunner.trail.length
+                  ? state.pathRunner.trail.map((step) => `<span class="trail-step">${step}</span>`).join("")
+                  : '<span class="trail-step">路线还没有开始</span>'}
+              </div>
+              <div class="footer-actions">
+                <button class="primary-button" type="button" data-path-choice="left">向左走</button>
+                <button class="primary-button" type="button" data-path-choice="right">向右走</button>
+                <button class="ghost-button" type="button" data-path-reset="true">重置本轮</button>
+              </div>
+              <div class="feedback ${state.pathRunner.feedback ? "show " + classifyFeedback(state.pathRunner.feedback.type) : ""}" id="pathFeedback">
+                ${state.pathRunner.feedback ? state.pathRunner.feedback.text : ""}
+              </div>
+            </section>
+          </div>
+          <aside class="tree-stage">
+            <section class="tree-panel">
+              ${renderPathTree(currentStep.node, round.value)}
+            </section>
+            <section class="card">
+              <strong>本关目标</strong>
+              <p>连续完成 3 个插入路径判断：19、44、60。路径判断一旦形成直觉，后面的旋转修复会更容易理解。</p>
+            </section>
+          </aside>
+        </div>
+      `;
+    }
+
+    function renderPathTree(activeNode, targetValue) {
+      const highlight = (node) => node === activeNode ? "rgba(138,166,255,0.22)" : "transparent";
+      return `
+        <svg viewBox="0 0 620 420" role="img" aria-label="插入路径示意">
+          <line x1="310" y1="70" x2="210" y2="170" stroke="#4c5970" stroke-width="6" stroke-linecap="round"></line>
+          <line x1="310" y1="70" x2="410" y2="170" stroke="#4c5970" stroke-width="6" stroke-linecap="round"></line>
+          <line x1="210" y1="170" x2="150" y2="290" stroke="#4c5970" stroke-width="6" stroke-linecap="round"></line>
+          <line x1="210" y1="170" x2="270" y2="290" stroke="#4c5970" stroke-width="6" stroke-linecap="round"></line>
+          <line x1="410" y1="170" x2="350" y2="290" stroke="#4c5970" stroke-width="6" stroke-linecap="round"></line>
+          <line x1="410" y1="170" x2="470" y2="290" stroke="#4c5970" stroke-width="6" stroke-linecap="round"></line>
+
+          ${renderSvgNode(310, 70, "38", "#101622", highlight(38))}
+          ${renderSvgNode(210, 170, "22", "#d84a55", highlight(22))}
+          ${renderSvgNode(410, 170, "50", "#101622", highlight(50))}
+          ${renderSvgNode(150, 290, "12", "#101622", highlight(12))}
+          ${renderSvgNode(270, 290, "31", "#101622", highlight(31))}
+          ${renderSvgNode(350, 290, "44", "#d84a55", highlight(44))}
+          ${renderSvgNode(470, 290, "61", "#101622", highlight(61))}
+
+          <rect x="26" y="28" width="170" height="40" rx="20" fill="#243146"></rect>
+          <text x="111" y="54" fill="#ffffff" text-anchor="middle" font-size="18" font-weight="700">目标值 ${targetValue}</text>
+        </svg>
+      `;
+    }
+
+    function renderSvgNode(x, y, label, fill, halo) {
+      return `
+        <circle cx="${x}" cy="${y}" r="42" fill="${fill}"></circle>
+        <circle cx="${x}" cy="${y}" r="54" fill="${halo}" stroke="rgba(138,166,255,0.52)" stroke-width="3"></circle>
+        <text x="${x}" y="${y + 6}" fill="#fff" text-anchor="middle" font-size="22" font-weight="700">${label}</text>
+      `;
+    }
+
+    function renderRotationLab() {
+      gameCanvas.innerHTML = `
+        <h3 class="section-title">旋转工坊</h3>
+        <p class="section-lead">你看到的是一个典型左左型冲突：31 与 19 同为红色。请把正确修复动作按顺序排出来。</p>
+        <div class="split">
+          <div class="sub-grid">
+            <section class="tree-panel">
+              <svg viewBox="0 0 620 420" role="img" aria-label="旋转工坊局部结构">
+                <line x1="310" y1="70" x2="220" y2="170" stroke="#4c5970" stroke-width="6" stroke-linecap="round"></line>
+                <line x1="310" y1="70" x2="400" y2="170" stroke="#4c5970" stroke-width="6" stroke-linecap="round"></line>
+                <line x1="220" y1="170" x2="160" y2="290" stroke="#4c5970" stroke-width="6" stroke-linecap="round"></line>
+                ${renderSvgNode(310, 70, "38", "#101622", "rgba(138,166,255,0.12)")}
+                ${renderSvgNode(220, 170, "31", "#d84a55", "rgba(225,75,87,0.16)")}
+                ${renderSvgNode(400, 170, "41", "#101622", "transparent")}
+                ${renderSvgNode(160, 290, "19", "#d84a55", "rgba(225,75,87,0.16)")}
+              </svg>
+            </section>
+            <section class="card">
+              <strong>当前动作序列</strong>
+              <p>先把动作排进队列，再确认是否能修复局部冲突。</p>
+              <div class="queue">
+                ${state.rotationLab.queue.length
+                  ? state.rotationLab.queue.map((action) => `<span class="queue-chip">${friendlyAction(action)}</span>`).join("")
+                  : '<span class="queue-chip">队列还为空</span>'}
+              </div>
+              <div class="feedback ${state.rotationLab.feedback ? "show " + classifyFeedback(state.rotationLab.feedback.type) : ""}">
+                ${state.rotationLab.feedback ? state.rotationLab.feedback.text : ""}
+              </div>
+            </section>
+          </div>
+          <aside class="sub-grid">
+            <section class="card">
+              <strong>动作面板</strong>
+              <div class="action-grid">
+                <button class="action-button" type="button" data-rotation-action="LEFT_ROTATE">加入左旋</button>
+                <button class="action-button" type="button" data-rotation-action="RIGHT_ROTATE">加入右旋</button>
+                <button class="action-button" type="button" data-rotation-action="RECOLOR">加入变色</button>
+                <button class="action-button" type="button" data-rotation-action="HOLD">加入保持不动</button>
+              </div>
+              <div class="footer-actions">
+                <button class="primary-button" type="button" data-rotation-submit="true">提交序列</button>
+                <button class="ghost-button" type="button" data-rotation-undo="true">撤销一步</button>
+                <button class="ghost-button" type="button" data-rotation-clear="true">清空序列</button>
+              </div>
+            </section>
+            <section class="card">
+              <strong>本关目标</strong>
+              <p>当前冲突是左左型，正确思路是先围绕祖父节点做右旋，再进行颜色调整。把这套动作顺序刻进脑子里。</p>
+            </section>
+          </aside>
+        </div>
+      `;
+    }
+
+    function renderMemoryFlip() {
+      gameCanvas.innerHTML = `
+        <h3 class="section-title">记忆翻牌</h3>
+        <p class="section-lead">翻开卡片，匹配“规则”与“作用”。一共 4 对，尽量用更少的步数完成。</p>
+        <div class="split">
+          <section class="sub-grid">
+            <div class="memory-grid">
+              ${state.memoryFlip.cards.map((card) => {
+                const flipped = state.memoryFlip.flipped.includes(card.id);
+                const matched = state.memoryFlip.matched.includes(card.pair);
+                return `
+                  <button class="memory-card ${flipped ? "flipped" : ""} ${matched ? "matched" : ""}" type="button" data-memory-card="${card.id}" ${state.memoryFlip.lock || matched ? "disabled" : ""}>
+                    <span>${flipped || matched ? card.text : "?"}</span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+            <div class="feedback ${state.memoryFlip.feedback ? "show " + classifyFeedback(state.memoryFlip.feedback.type) : ""}">
+              ${state.memoryFlip.feedback ? state.memoryFlip.feedback.text : ""}
+            </div>
+          </section>
+          <aside class="sub-grid">
+            <section class="card">
+              <strong>记忆状态</strong>
+              <p>已匹配 ${state.memoryFlip.matched.length} / 4 对，当前尝试次数 ${state.memoryFlip.moves} 次。先记住位置，再扩大搜索范围。</p>
+              <div class="footer-actions">
+                <button class="ghost-button" type="button" data-memory-reset="true">重洗卡组</button>
+              </div>
+            </section>
+            <section class="card">
+              <strong>本关目标</strong>
+              <p>把抽象规则和结构作用绑定起来。能快速配对，说明你不是在机械背诵，而是在建立概念之间的映射。</p>
+            </section>
+          </aside>
+        </div>
+      `;
+    }
+
+    function renderColorBalance() {
+      const checks = evaluateColorBalance();
+      gameCanvas.innerHTML = `
+        <h3 class="section-title">颜色平衡</h3>
+        <p class="section-lead">点击节点切换红/黑颜色，让这棵更完整的红黑树同时满足根黑、红不相邻、黑高一致三条核心约束。</p>
+        <section class="card">
+            <div class="balance-layout">
+              <div class="balance-tree-board">
+                ${renderBalanceTree()}
+              </div>
+              <div class="balance-info-grid">
+              <section class="balance-mini-card">
+                <strong>约束状态</strong>
+                <div class="status-list">
+                  <div class="status-row ${checks.rootBlack ? "pass" : "fail"}"><span>根节点保持黑色</span><strong>${checks.rootBlack ? "通过" : "未通过"}</strong></div>
+                  <div class="status-row ${checks.noAdjacentRed ? "pass" : "fail"}"><span>红节点不能相连</span><strong>${checks.noAdjacentRed ? "通过" : "未通过"}</strong></div>
+                  <div class="status-row ${checks.equalBlackHeight ? "pass" : "fail"}"><span>四条路径黑高一致</span><strong>${checks.equalBlackHeight ? "通过" : "未通过"}</strong></div>
+                </div>
+              </section>
+              <section class="balance-mini-card">
+                <strong>路径黑高</strong>
+                <p>统计时要把每条路径终点的 NIL 黑叶子一起算进去。</p>
+                <div class="height-grid">
+                  <div class="height-chip"><span>左左路径</span><strong>${checks.heights[0]}</strong></div>
+                  <div class="height-chip"><span>左右路径</span><strong>${checks.heights[1]}</strong></div>
+                  <div class="height-chip"><span>右左路径</span><strong>${checks.heights[2]}</strong></div>
+                  <div class="height-chip"><span>右右路径</span><strong>${checks.heights[3]}</strong></div>
+                </div>
+              </section>
+              <section class="balance-mini-card">
+                <strong>本关目标</strong>
+                <p>现在树图单独占一整行，点击节点时更容易观察哪些路径和父子关系被连带影响。</p>
+              </section>
+            </div>
+          </div>
+          <div class="feedback ${state.colorBalance.feedback ? "show " + classifyFeedback(state.colorBalance.feedback.type) : ""}">
+            ${state.colorBalance.feedback ? state.colorBalance.feedback.text : ""}
+          </div>
+          <div class="footer-actions">
+            <button class="primary-button" type="button" data-balance-check="true">检查当前着色</button>
+            <button class="ghost-button" type="button" data-balance-reset="true">恢复初始状态</button>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderBalanceTree() {
+      return `
+        <svg class="balance-tree-svg" viewBox="0 0 860 360" role="img" aria-label="颜色平衡树形图">
+          <line class="edge" x1="430" y1="74" x2="270" y2="158"></line>
+          <line class="edge" x1="430" y1="74" x2="590" y2="158"></line>
+          <line class="edge" x1="270" y1="158" x2="170" y2="266"></line>
+          <line class="edge" x1="270" y1="158" x2="370" y2="266"></line>
+          <line class="edge" x1="590" y1="158" x2="490" y2="266"></line>
+          <line class="edge" x1="590" y1="158" x2="690" y2="266"></line>
+          ${renderBalanceNode("root", "30", 430, 74, "根")}
+          ${renderBalanceNode("left", "15", 270, 158, "左子")}
+          ${renderBalanceNode("right", "50", 590, 158, "右子")}
+          ${renderBalanceNode("leftLeft", "8", 170, 266, "左左")}
+          ${renderBalanceNode("leftRight", "22", 370, 266, "左右")}
+          ${renderBalanceNode("rightLeft", "41", 490, 266, "右左")}
+          ${renderBalanceNode("rightRight", "60", 690, 266, "右右")}
+        </svg>
+      `;
+    }
+
+    function renderBalanceNode(id, label, x, y, caption) {
+      const color = state.colorBalance.colors[id];
+      return `
+        <g class="node-group" data-balance-node="${id}">
+          <circle class="node-shadow" cx="${x}" cy="${y + 8}" r="34"></circle>
+          <circle class="node-core node ${color}" cx="${x}" cy="${y}" r="34"></circle>
+          <text class="node-value" x="${x}" y="${y + 2}">${label}</text>
+          <rect class="node-caption-bg" x="${x - 31}" y="${y + 52}" width="62" height="30" rx="15"></rect>
+          <text class="node-caption" x="${x}" y="${y + 67}">${caption}</text>
+        </g>
+      `;
+    }
+
+    function renderRuleDrag() {
+      const assignedRuleIds = new Set(Object.values(state.ruleDrag.assignments));
+      gameCanvas.innerHTML = `
+        <h3 class="section-title">规则拖拽</h3>
+        <p class="section-lead">把左侧规则拖到右侧情境上。桌面端可以直接拖拽，移动端可以先点规则卡，再点右侧情境。</p>
+        <div class="rule-board">
+          <section class="card">
+            <strong>规则卡</strong>
+            <div class="rule-bank">
+              ${dragRules.map((rule) => `
+                <button
+                  class="rule-chip ${assignedRuleIds.has(rule.id) ? "assigned" : ""} ${state.ruleDrag.selectedRule === rule.id ? "selected" : ""}"
+                  type="button"
+                  draggable="${assignedRuleIds.has(rule.id) ? "false" : "true"}"
+                  data-rule-chip="${rule.id}"
+                >
+                  ${rule.label}
+                </button>
+              `).join("")}
+            </div>
+          </section>
+          <section class="drop-grid">
+            ${dragTargets.map((target) => {
+              const assigned = state.ruleDrag.assignments[target.id];
+              const assignedRule = dragRules.find((rule) => rule.id === assigned);
+              return `
+                <div class="drop-zone ${state.ruleDrag.selectedRule ? "ready" : ""}" data-drop-zone="${target.id}">
+                  <strong>${target.scenario}</strong>
+                  <span>把最匹配的规则拖到这里。</span>
+                  ${assignedRule ? `<div class="drop-assigned">${assignedRule.label}</div>` : ""}
+                </div>
+              `;
+            }).join("")}
+          </section>
+        </div>
+        <div class="feedback ${state.ruleDrag.feedback ? "show " + classifyFeedback(state.ruleDrag.feedback.type) : ""}">
+          ${state.ruleDrag.feedback ? state.ruleDrag.feedback.text : ""}
+        </div>
+        <div class="footer-actions">
+          <button class="primary-button" type="button" data-drag-submit="true">检查拖拽结果</button>
+          <button class="ghost-button" type="button" data-drag-reset="true">清空拖拽</button>
+        </div>
+      `;
+    }
+
+    function renderSummary(completedAll) {
+      const rank = state.score >= 90
+        ? "红黑树守护者"
+        : state.score >= 70
+          ? "平衡修复员"
+          : "结构观察员";
+      gameCanvas.innerHTML = `
+        <h3 class="section-title">${completedAll ? "训练完成" : "时间到"}</h3>
+        <p class="section-lead">${completedAll ? "你已经完成五个独立小游戏。" : "闯关时间结束了。"} 这套页面可以直接用于课堂互动、比赛式投屏和学生自测。</p>
+        <div class="summary-grid">
+          <article class="summary-card">
+            <strong>${state.score}</strong>
+            <span>最终得分。五关全部高质量完成可以达到 100 分。</span>
+          </article>
+          <article class="summary-card">
+            <strong>${state.bestCombo}</strong>
+            <span>最佳连击。连续通关越多，说明修复判断已经开始形成肌肉记忆。</span>
+          </article>
+          <article class="summary-card">
+            <strong>${rank}</strong>
+            <span>当前评级。它比“答对几道题”更接近真实的结构理解水平。</span>
+          </article>
+        </div>
+        <div class="feedback show ${completedAll ? "good" : "warn"}">
+          ${completedAll
+            ? "五个玩法都已通关：路径冲刺、旋转工坊、记忆翻牌、颜色平衡、规则拖拽。下一步如果想继续强化，可以把插入序列改成学生自定义输入。"
+            : `本次共完成 ${state.completed.size} / ${modes.length} 个关卡。你可以重新开始，或者重点回到未完成的模式反复练习。`}
+        </div>
+        <div class="footer-actions">
+          <button class="primary-button" type="button" data-arcade-restart="true">重新开始</button>
+        </div>
+      `;
+    }
+
+    function classifyFeedback(type) {
+      if (type === "good") return "good";
+      if (type === "warn") return "warn";
+      return "bad";
+    }
+
+    function setFeedback(modeKey, type, text) {
+      state[modeKey].feedback = { type, text };
+      renderCanvas();
+    }
+
+    function clearFeedback(modeKey) {
+      state[modeKey].feedback = "";
+    }
+
+    function completeMode(modeId, points, feedbackText) {
+      if (state.completed.has(modeId)) {
+        return;
+      }
+      state.completed.add(modeId);
+      state.score += points;
+      state.combo += 1;
+      state.bestCombo = Math.max(state.bestCombo, state.combo);
+      updateMeta();
+      renderModeList();
+      const modeKey = modeStateKey(modeId);
+      setFeedback(modeKey, "good", feedbackText);
+      setTimeout(() => {
+        const next = modes.find((mode) => !state.completed.has(mode.id));
+        if (next) {
+          state.activeMode = next.id;
+          renderModeList();
+          renderCanvas();
+        } else {
+          renderSummary(true);
+        }
+      }, 1200);
+    }
+
+    function modeStateKey(modeId) {
+      return modeId === "path-runner"
+        ? "pathRunner"
+        : modeId === "rotation-lab"
+          ? "rotationLab"
+          : modeId === "memory-flip"
+            ? "memoryFlip"
+            : modeId === "color-balance"
+              ? "colorBalance"
+              : "ruleDrag";
+    }
+
+    function handlePathChoice(direction) {
+      const round = pathRounds[state.pathRunner.round];
+      const step = round.steps[state.pathRunner.step];
+      if (direction === step.direction) {
+        state.pathRunner.trail.push(`${step.node} → ${direction === "left" ? "左" : "右"}`);
+        clearFeedback("pathRunner");
+        state.pathRunner.step += 1;
+        if (state.pathRunner.step >= round.steps.length) {
+          const nextRound = state.pathRunner.round + 1;
+          if (nextRound >= pathRounds.length) {
+            completeMode("path-runner", 20, "路径判断全部正确。你已经把“插入值怎么走”变成了操作直觉。");
+            return;
+          }
+          state.pathRunner.round = nextRound;
+          state.pathRunner.step = 0;
+          state.pathRunner.trail = [];
+          setFeedback("pathRunner", "good", `目标值 ${round.value} 已送达正确位置，继续下一轮。`);
+        } else {
+          renderCanvas();
+        }
+      } else {
+        state.combo = 0;
+        setFeedback("pathRunner", "bad", `这一步走错了。目标值 ${round.value} 在节点 ${step.node} 处应该向${step.direction === "left" ? "左" : "右"}走。`);
+      }
+      updateMeta();
+    }
+
+    function resetPathRound() {
+      state.pathRunner.step = 0;
+      state.pathRunner.trail = [];
+      setFeedback("pathRunner", "warn", "本轮路线已重置，再试一次。");
+    }
+
+    function friendlyAction(action) {
+      return {
+        LEFT_ROTATE: "左旋",
+        RIGHT_ROTATE: "右旋",
+        RECOLOR: "变色",
+        HOLD: "保持不动"
+      }[action];
+    }
+
+    function submitRotationQueue() {
+      if (!state.rotationLab.queue.length) {
+        setFeedback("rotationLab", "warn", "先加入动作，再提交本关。");
+        return;
+      }
+      const correct = JSON.stringify(state.rotationLab.queue) === JSON.stringify(rotationGoal);
+      if (correct) {
+        completeMode("rotation-lab", 20, "动作序列正确：先右旋，再变色。你已经能把左左型冲突转成稳定结构。");
+      } else {
+        state.combo = 0;
+        setFeedback("rotationLab", "bad", "这组动作还不能修复当前局部冲突。典型左左型应优先围绕祖父节点右旋，再重新着色。");
+      }
+      updateMeta();
+    }
+
+    function handleMemoryFlip(cardId) {
+      if (state.memoryFlip.lock) {
+        return;
+      }
+      if (state.memoryFlip.flipped.includes(cardId)) {
+        return;
+      }
+      const card = state.memoryFlip.cards.find((item) => item.id === cardId);
+      if (!card || state.memoryFlip.matched.includes(card.pair)) {
+        return;
+      }
+      state.memoryFlip.flipped.push(cardId);
+      renderCanvas();
+      if (state.memoryFlip.flipped.length < 2) {
+        return;
+      }
+      state.memoryFlip.moves += 1;
+      state.memoryFlip.lock = true;
+      const [firstId, secondId] = state.memoryFlip.flipped;
+      const first = state.memoryFlip.cards.find((item) => item.id === firstId);
+      const second = state.memoryFlip.cards.find((item) => item.id === secondId);
+      if (first.pair === second.pair && first.id !== second.id) {
+        state.memoryFlip.matched.push(first.pair);
+        state.memoryFlip.flipped = [];
+        state.memoryFlip.lock = false;
+        if (state.memoryFlip.matched.length === 4) {
+          const points = state.memoryFlip.moves <= 5 ? 20 : 16;
+          completeMode("memory-flip", points, `4 对卡片全部匹配完成，用了 ${state.memoryFlip.moves} 次尝试。`);
+          return;
+        }
+        setFeedback("memoryFlip", "good", "配对成功。继续寻找下一组规则与作用。");
+        return;
+      }
+      setFeedback("memoryFlip", "warn", "这两张不是同一组。记住位置，再找下一次组合。");
+      setTimeout(() => {
+        state.memoryFlip.flipped = [];
+        state.memoryFlip.lock = false;
+        renderCanvas();
+      }, 750);
+    }
+
+    function resetMemory() {
+      state.memoryFlip.cards = buildMemoryDeck();
+      state.memoryFlip.flipped = [];
+      state.memoryFlip.matched = [];
+      state.memoryFlip.lock = false;
+      state.memoryFlip.moves = 0;
+      state.memoryFlip.feedback = "";
+      renderCanvas();
+    }
+
+    function evaluateColorBalance() {
+      const c = state.colorBalance.colors;
+      const isBlack = (key) => c[key] === "black";
+      const isRed = (key) => c[key] === "red";
+      const rootBlack = isBlack("root");
+      const noAdjacentRed = !(isRed("root") && (isRed("left") || isRed("right")))
+        && !(isRed("left") && (isRed("leftLeft") || isRed("leftRight")))
+        && !(isRed("right") && (isRed("rightLeft") || isRed("rightRight")));
+      const heights = [
+        countBlack(["root", "left", "leftLeft"]),
+        countBlack(["root", "left", "leftRight"]),
+        countBlack(["root", "right", "rightLeft"]),
+        countBlack(["root", "right", "rightRight"])
+      ];
+      const equalBlackHeight = heights[0] === heights[1] && heights[1] === heights[2] && heights[2] === heights[3];
+      return { rootBlack, noAdjacentRed, equalBlackHeight, heights };
+    }
+
+    function countBlack(path) {
+      return path.reduce((count, key) => count + (state.colorBalance.colors[key] === "black" ? 1 : 0), 0) + 1;
+    }
+
+    function checkColorBalance() {
+      const checks = evaluateColorBalance();
+      if (checks.rootBlack && checks.noAdjacentRed && checks.equalBlackHeight) {
+        completeMode("color-balance", 20, "着色修复成功。你已经同时满足了根黑、红不相邻与黑高一致三条约束。");
+      } else {
+        state.combo = 0;
+        setFeedback("colorBalance", "bad", "当前着色还不稳定。先看根节点颜色，再检查是否有红红相连，最后比较三条路径黑高。");
+      }
+      updateMeta();
+    }
+
+    function resetColorBalance() {
+      state.colorBalance.colors = {
+        root: "red",
+        left: "red",
+        right: "black",
+        leftLeft: "black",
+        leftRight: "red",
+        rightLeft: "red",
+        rightRight: "black"
+      };
+      state.colorBalance.feedback = "";
+      renderCanvas();
+    }
+
+    function resetDragBoard() {
+      state.ruleDrag.assignments = {};
+      state.ruleDrag.selectedRule = null;
+      state.ruleDrag.feedback = "";
+      renderCanvas();
+    }
+
+    function submitDragBoard() {
+      const correct = dragTargets.every((target) => state.ruleDrag.assignments[target.id] === target.ruleId);
+      const filled = dragTargets.every((target) => state.ruleDrag.assignments[target.id]);
+      if (!filled) {
+        setFeedback("ruleDrag", "warn", "还有情境没有放入规则。先把四条规则都拖进对应位置。");
+        return;
+      }
+      if (correct) {
+        completeMode("rule-drag", 20, "拖拽全部正确。你已经能从结构现象直接联想到背后的红黑树约束。");
+      } else {
+        state.combo = 0;
+        setFeedback("ruleDrag", "bad", "至少有一条规则放错位置了。重新看每个情境是在描述颜色冲突、根稳定还是黑高问题。");
+      }
+      updateMeta();
+    }
+
+    function restartArcade() {
+      state.activeMode = "path-runner";
+      state.score = 0;
+      state.completed = new Set();
+      state.combo = 0;
+      state.bestCombo = 0;
+      state.timeLeft = 240;
+      state.pathRunner = { round: 0, step: 0, trail: [], feedback: "" };
+      state.rotationLab = { queue: [], feedback: "" };
+      state.memoryFlip = { cards: buildMemoryDeck(), flipped: [], matched: [], lock: false, moves: 0, feedback: "" };
+      state.colorBalance = {
+        colors: { root: "red", left: "red", right: "black", leftLeft: "black", leftRight: "red", rightLeft: "red", rightRight: "black" },
+        feedback: ""
+      };
+      state.ruleDrag = { assignments: {}, dragging: null, selectedRule: null, feedback: "" };
+      renderModeList();
+      renderCanvas();
+      updateMeta();
+      startTimer();
+    }
+
+    function startTimer() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+      }
+      state.timerId = setInterval(() => {
+        state.timeLeft -= 1;
+        updateMeta();
+        if (state.timeLeft <= 0) {
+          clearInterval(state.timerId);
+          state.timeLeft = 0;
+          updateMeta();
+          renderSummary(false);
+        }
+      }, 1000);
+    }
+
+    document.addEventListener("click", (event) => {
+      const switchMode = event.target.closest("[data-mode-switch]");
+      if (switchMode && state.timeLeft > 0) {
+        state.activeMode = switchMode.dataset.modeSwitch;
+        renderModeList();
+        renderCanvas();
+        return;
+      }
+
+      const pathChoice = event.target.closest("[data-path-choice]");
+      if (pathChoice && state.activeMode === "path-runner" && !state.completed.has("path-runner")) {
+        handlePathChoice(pathChoice.dataset.pathChoice);
+        return;
+      }
+
+      if (event.target.closest("[data-path-reset]")) {
+        resetPathRound();
+        return;
+      }
+
+      const rotationAction = event.target.closest("[data-rotation-action]");
+      if (rotationAction && state.activeMode === "rotation-lab" && !state.completed.has("rotation-lab")) {
+        state.rotationLab.queue.push(rotationAction.dataset.rotationAction);
+        clearFeedback("rotationLab");
+        renderCanvas();
+        return;
+      }
+
+      if (event.target.closest("[data-rotation-clear]")) {
+        state.rotationLab.queue = [];
+        state.rotationLab.feedback = "";
+        renderCanvas();
+        return;
+      }
+
+      if (event.target.closest("[data-rotation-undo]")) {
+        state.rotationLab.queue.pop();
+        state.rotationLab.feedback = "";
+        renderCanvas();
+        return;
+      }
+
+      if (event.target.closest("[data-rotation-submit]")) {
+        submitRotationQueue();
+        return;
+      }
+
+      const memoryCard = event.target.closest("[data-memory-card]");
+      if (memoryCard && state.activeMode === "memory-flip" && !state.completed.has("memory-flip")) {
+        handleMemoryFlip(memoryCard.dataset.memoryCard);
+        return;
+      }
+
+      if (event.target.closest("[data-memory-reset]")) {
+        resetMemory();
+        return;
+      }
+
+      const balanceNode = event.target.closest("[data-balance-node]");
+      if (balanceNode && state.activeMode === "color-balance" && !state.completed.has("color-balance")) {
+        const id = balanceNode.dataset.balanceNode;
+        state.colorBalance.colors[id] = state.colorBalance.colors[id] === "red" ? "black" : "red";
+        clearFeedback("colorBalance");
+        renderCanvas();
+        return;
+      }
+
+      if (event.target.closest("[data-balance-check]")) {
+        checkColorBalance();
+        return;
+      }
+
+      if (event.target.closest("[data-balance-reset]")) {
+        resetColorBalance();
+        return;
+      }
+
+      if (event.target.closest("[data-drag-submit]")) {
+        submitDragBoard();
+        return;
+      }
+
+      if (event.target.closest("[data-drag-reset]")) {
+        resetDragBoard();
+        return;
+      }
+
+      const ruleChip = event.target.closest("[data-rule-chip]");
+      if (ruleChip && state.activeMode === "rule-drag" && !state.completed.has("rule-drag")) {
+        const ruleId = ruleChip.dataset.ruleChip;
+        const assigned = Object.values(state.ruleDrag.assignments).includes(ruleId);
+        if (!assigned) {
+          state.ruleDrag.selectedRule = state.ruleDrag.selectedRule === ruleId ? null : ruleId;
+          clearFeedback("ruleDrag");
+          renderCanvas();
+        }
+        return;
+      }
+
+      const dropZone = event.target.closest("[data-drop-zone]");
+      if (dropZone && state.activeMode === "rule-drag" && !state.completed.has("rule-drag")) {
+        if (!state.ruleDrag.selectedRule) {
+          setFeedback("ruleDrag", "warn", "先点选一条规则卡，再点右侧情境；桌面端也可以直接拖拽。");
+          return;
+        }
+        state.ruleDrag.assignments[dropZone.dataset.dropZone] = state.ruleDrag.selectedRule;
+        state.ruleDrag.selectedRule = null;
+        clearFeedback("ruleDrag");
+        renderCanvas();
+        return;
+      }
+
+      if (event.target.closest("[data-arcade-restart]")) {
+        restartArcade();
+      }
+    });
+
+    document.addEventListener("dragstart", (event) => {
+      const chip = event.target.closest("[data-rule-chip]");
+      if (!chip || state.completed.has("rule-drag")) {
+        return;
+      }
+      state.ruleDrag.dragging = chip.dataset.ruleChip;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", chip.dataset.ruleChip);
+    });
+
+    document.addEventListener("dragover", (event) => {
+      const zone = event.target.closest("[data-drop-zone]");
+      if (!zone || state.completed.has("rule-drag")) {
+        return;
+      }
+      event.preventDefault();
+      zone.classList.add("over");
+    });
+
+    document.addEventListener("dragleave", (event) => {
+      const zone = event.target.closest("[data-drop-zone]");
+      if (zone) {
+        zone.classList.remove("over");
+      }
+    });
+
+    document.addEventListener("drop", (event) => {
+      const zone = event.target.closest("[data-drop-zone]");
+      if (!zone || state.completed.has("rule-drag")) {
+        return;
+      }
+      event.preventDefault();
+      zone.classList.remove("over");
+      const ruleId = event.dataTransfer.getData("text/plain") || state.ruleDrag.dragging;
+      if (!ruleId) {
+        return;
+      }
+      state.ruleDrag.assignments[zone.dataset.dropZone] = ruleId;
+      state.ruleDrag.selectedRule = null;
+      clearFeedback("ruleDrag");
+      renderCanvas();
+    });
+
+    renderModeList();
+    renderCanvas();
+    updateMeta();
+    startTimer();
+  </script>
+</body>
+</html>

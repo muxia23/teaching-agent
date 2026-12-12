@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (Spring Boot)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Test
+        run: ./mvnw -B -ntp test
+
+  frontend:
+    name: Web client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: eduweave-web-frontend-main
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: eduweave-web-frontend-main/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: eduweave-web-frontend-main/.nvmrc
+          cache: pnpm
+          cache-dependency-path: eduweave-web-frontend-main/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm exec tsc --noEmit -p .
+      - name: Unit tests
+        run: pnpm exec vp test run
+
+  pptmaster:
+    name: pptmaster-service
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pptmaster-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pptmaster-service/requirements*.txt
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Test
+        run: python -m pytest -q tests
+
+  ai-service:
+    name: AI module checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-service/requirements-check.txt
+      - name: Install
+        run: pip install -r requirements-check.txt
+      - name: Data package check
+        run: python scripts/check_report_data.py
+      - name: Contract tests
+        run: python -m unittest discover -s tests -v

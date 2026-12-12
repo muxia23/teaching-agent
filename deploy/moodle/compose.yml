@@ -1,0 +1,34 @@
+name: moodle
+
+services:
+  db:
+    # Official MariaDB images are not published for Alpine. 11.4 is the LTS line.
+    image: mariadb:11.4
+    mem_limit: 512m
+    restart: unless-stopped
+    env_file:
+      - ./moodle.env
+    environment:
+      MARIADB_DATABASE: moodle
+      MARIADB_USER: moodle
+      MARIADB_PASSWORD: ${MOODLE_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${MOODLE_DB_ROOT_PASSWORD}
+    volumes:
+      - ./db:/var/lib/mysql
+
+  web:
+    image: moodlehq/moodle-php-apache:8.3
+    mem_limit: 768m
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:18481:80"
+    env_file:
+      - ./moodle.env
+    volumes:
+      - ./html:/var/www/html
+      - ./moodledata:/var/www/moodledata
+      - ./local_teachingagent:/var/www/html/local/teachingagent:ro
+      - ./secrets:/var/moodle-secrets
+      - ./setup-teaching-agent.php:/setup-teaching-agent.php:ro

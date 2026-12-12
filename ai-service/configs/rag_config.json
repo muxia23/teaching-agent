@@ -1,0 +1,18 @@
+{
+  "embedding_model": "Qwen/Qwen3-Embedding-0.6B",
+  "dimension": 1024,
+  "chapters": "rag/chapters.jsonl",
+  "chunks": "rag/chunks.jsonl",
+  "vectors": "rag/embeddings.npy",
+  "bm25": "rag/bm25.sqlite",
+  "bindings": "rag/course_bindings.jsonl",
+  "atomic_units": "rag/binding_units.jsonl",
+  "method": "chapter_filtered_dense_mmr",
+  "candidate_topk": 30,
+  "mmr_lambda": 0.5,
+  "min_similarity": 0.2,
+  "evidence_budget_tokens": 3500,
+  "budget_rule": "min(3500, context_limit - actual_prompt_tokens - reserved_output_tokens)",
+  "source_version_filter": "Exact pinned source_version before ranking",
+  "missing_policy": "Return scope/budget gap; request additional chapters explicitly."
+}

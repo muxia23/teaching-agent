@@ -1,0 +1,12 @@
+# Standalone deployment (e.g. SG server): docker compose up -d --build
+services:
+  pptmaster:
+    build: .
+    image: pptmaster:latest
+    container_name: pptmaster
+    restart: unless-stopped
+    env_file: .env            # PPTMASTER_TOKEN=...
+    ports:
+      - "127.0.0.1:8097:8000"
+    cpus: 1.5
+    mem_limit: 1g

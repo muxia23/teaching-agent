@@ -1,0 +1,9 @@
+{
+  "resourceType": "H5P_GAME",
+  "title": "古诗拖拽配对",
+  "description": "课堂互动练习",
+  "launchUrl": "https://h5p.example.com/content/demo-1",
+  "previewUrl": "https://preview.example.com/h5p/demo-1",
+  "sourcePlatform": "H5P",
+  "status": "ACTIVE"
+}

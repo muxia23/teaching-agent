@@ -1,0 +1,39 @@
+spring:
+  main:
+    web-application-type: none
+    banner-mode: off
+    log-startup-info: false
+  ai:
+    mcp:
+      server:
+        enabled: true
+        stdio: true
+        type: SYNC
+        name: generation-mcp-server
+        version: 0.1.0
+        instructions: Use these tools to create PPT, game, or animation generation jobs, upload source content, poll status, list artifacts, and fetch download URLs when available.
+        request-timeout: 30s
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
+
+logging:
+  config: classpath:logback-mcp.xml
+
+app:
+  mcp:
+    ppt:
+      backend-base-url: ${PPT_MCP_BACKEND_BASE_URL:http://127.0.0.1:8080/api/v1}
+      connect-timeout: ${PPT_MCP_CONNECT_TIMEOUT:5s}
+      read-timeout: ${PPT_MCP_READ_TIMEOUT:30s}
+      max-source-bytes: ${PPT_MCP_MAX_SOURCE_BYTES:${PPT_MCP_MAX_MARKDOWN_BYTES:20971520}}
+      artifact-page-size: ${PPT_MCP_ARTIFACT_PAGE_SIZE:100}
+      auth:
+        bearer-enabled: ${PPT_MCP_BEARER_ENABLED:false}
+        bearer-token: ${PPT_MCP_BEARER_TOKEN:}
+    game:
+      max-spec-bytes: ${GAME_MCP_MAX_SPEC_BYTES:1048576}
+    animation:
+      max-spec-bytes: ${ANIMATION_MCP_MAX_SPEC_BYTES:524288}

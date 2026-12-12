@@ -1,0 +1,201 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: teaching-agent-mysql
+    restart: unless-stopped
+    mem_limit: ${MYSQL_MEM_LIMIT:-384m}
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_ROOT_HOST: ${MYSQL_ROOT_HOST:-%}
+      MYSQL_DATABASE: ${DB_NAME:-teachingagent}
+      MYSQL_USER: ${DB_USERNAME:-teachingagent}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-teachingagent123}
+    ports:
+      - "${MYSQL_BIND_HOST:-127.0.0.1}:${MYSQL_PORT:-3306}:3306"
+    command:
+      - mysqld
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=${MYSQL_INNODB_BUFFER_POOL_SIZE:-96M}
+      - --performance-schema=OFF
+      - --max-connections=${MYSQL_MAX_CONNECTIONS:-25}
+      - --table-open-cache=${MYSQL_TABLE_OPEN_CACHE:-128}
+      - --thread-cache-size=${MYSQL_THREAD_CACHE_SIZE:-4}
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 25s
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  mysql-bootstrap:
+    image: mysql:8.4
+    container_name: teaching-agent-mysql-bootstrap
+    restart: "no"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      DB_NAME: ${DB_NAME:-teachingagent}
+      DB_USERNAME: ${DB_USERNAME:-teachingagent}
+      DB_PASSWORD: ${DB_PASSWORD:-teachingagent123}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        mysql --protocol=TCP -hmysql -uroot -p"$$MYSQL_ROOT_PASSWORD" -e "
+          CREATE DATABASE IF NOT EXISTS \`$$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+          CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '$$MYSQL_ROOT_PASSWORD';
+          ALTER USER 'root'@'%' IDENTIFIED BY '$$MYSQL_ROOT_PASSWORD';
+          GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
+          CREATE USER IF NOT EXISTS '$$DB_USERNAME'@'%' IDENTIFIED BY '$$DB_PASSWORD';
+          ALTER USER '$$DB_USERNAME'@'%' IDENTIFIED BY '$$DB_PASSWORD';
+          GRANT ALL PRIVILEGES ON \`$$DB_NAME\`.* TO '$$DB_USERNAME'@'%';
+          FLUSH PRIVILEGES;
+        "
+
+  redis:
+    image: redis:7.2
+    container_name: teaching-agent-redis
+    restart: unless-stopped
+    mem_limit: ${REDIS_MEM_LIMIT:-128m}
+    command:
+      - redis-server
+      - /usr/local/etc/redis/redis.conf
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-64mb}
+      - --maxmemory-policy
+      - ${REDIS_MAXMEMORY_POLICY:-noeviction}
+    ports:
+      - "${REDIS_BIND_HOST:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-h", "127.0.0.1", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - ./deploy/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - ${REDIS_DATA_DIR:-redis_data}:/data
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    container_name: teaching-agent-elasticsearch
+    profiles:
+      - search
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      bootstrap.memory_lock: ${ELASTICSEARCH_MEMORY_LOCK:-false}
+      indices.memory.index_buffer_size: ${ELASTICSEARCH_INDEX_BUFFER_SIZE:-32mb}
+      ES_JAVA_OPTS: ${ES_JAVA_OPTS:--Xms256m -Xmx256m -XX:MaxDirectMemorySize=64m}
+    mem_limit: ${ELASTICSEARCH_MEM_LIMIT:-512m}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "${ELASTICSEARCH_BIND_HOST:-127.0.0.1}:${ELASTICSEARCH_PORT:-9200}:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9200 >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 25s
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MAVEN_IMAGE: ${MAVEN_IMAGE:-maven:3.9-eclipse-temurin-17}
+        TEMURIN_IMAGE: ${TEMURIN_IMAGE:-eclipse-temurin:17-jre-jammy}
+        UBUNTU_PORTS_MIRROR: ${UBUNTU_PORTS_MIRROR:-https://mirrors.tuna.tsinghua.edu.cn/ubuntu-ports}
+        PADDLE_OCR_VENV: ${PADDLE_OCR_VENV:-/opt/paddle-ocr-venv}
+        PADDLEPADDLE_PACKAGE: ${PADDLEPADDLE_PACKAGE:-paddlepaddle}
+        PADDLEOCR_PACKAGE: ${PADDLEOCR_PACKAGE:-paddleocr==3.4.0}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+        PIP_EXTRA_INDEX_URL: ${PIP_EXTRA_INDEX_URL:-}
+    image: ${APP_IMAGE:-teaching-agent-backend:latest}
+    container_name: teaching-agent-app
+    restart: unless-stopped
+    mem_limit: ${APP_MEM_LIMIT:-1024m}
+    shm_size: ${APP_SHM_SIZE:-128m}
+    environment:
+      SPRING_PROFILES_ACTIVE: docker,deploy
+      SERVER_PORT: 8080
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-teachingagent}
+      DB_USERNAME: ${DB_USERNAME:-teachingagent}
+      DB_PASSWORD: ${DB_PASSWORD:-teachingagent123}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      ELASTICSEARCH_ENDPOINT: http://elasticsearch:9200
+      OBJECT_STORAGE_PROVIDER: ${OBJECT_STORAGE_PROVIDER:-stub}
+      OSS_ENDPOINT: ${OSS_ENDPOINT:-}
+      OSS_PUBLIC_ENDPOINT: ${OSS_PUBLIC_ENDPOINT:-}
+      OSS_BUCKET: ${OSS_BUCKET:-}
+      OSS_ACCESS_KEY_ID: ${OSS_ACCESS_KEY_ID:-}
+      OSS_ACCESS_KEY_SECRET: ${OSS_ACCESS_KEY_SECRET:-}
+      SEARCH_PROVIDER: ${SEARCH_PROVIDER:-stub}
+      PARSE_ENGINE_PROVIDER: ${PARSE_ENGINE_PROVIDER:-router}
+      PDF_EXTRACTOR_PROVIDER: ${PDF_EXTRACTOR_PROVIDER:-pdfbox}
+      GENERATION_ENGINE_PROVIDER: ${GENERATION_ENGINE_PROVIDER:-stub}
+      GENERATION_CREATE_DISABLED: ${GENERATION_CREATE_DISABLED:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      COURSEWARE_RENDERER_PROVIDER: ${COURSEWARE_RENDERER_PROVIDER:-stub}
+      PPTMASTER_BASE_URL: ${PPTMASTER_BASE_URL:-http://localhost:8097}
+      PPTMASTER_TOKEN: ${PPTMASTER_TOKEN:-}
+      SESSION_STORE: ${SESSION_STORE:-redis}
+      ASR_PROVIDER: ${ASR_PROVIDER:-stub}
+      ASR_REALTIME_PROVIDER: ${ASR_REALTIME_PROVIDER:-stub}
+      AUTH_DEMO_USER_ENABLED: ${AUTH_DEMO_USER_ENABLED:-true}
+      PADDLE_OCR_PYTHON_COMMAND: ${DOCKER_PADDLE_OCR_PYTHON_COMMAND:-/opt/paddle-ocr-venv/bin/python}
+      PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: ${DOCKER_PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK:-true}
+      PADDLE_PDX_CACHE_HOME: ${DOCKER_PADDLE_PDX_CACHE_HOME:-/opt/paddle-ocr-cache}
+      PADDLE_OCR_LANG: ${DOCKER_PADDLE_OCR_LANG:-ch}
+      PADDLE_OCR_USE_ANGLE_CLS: ${DOCKER_PADDLE_OCR_USE_ANGLE_CLS:-true}
+      PADDLE_OCR_TIMEOUT: ${DOCKER_PADDLE_OCR_TIMEOUT:-120s}
+      JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=40.0 -XX:InitialRAMPercentage=20.0 -XX:+UseG1GC -XX:+UseContainerSupport -XX:MaxDirectMemorySize=96M -XX:ReservedCodeCacheSize=64M -Xss512k}"
+      SERVER_TOMCAT_THREADS_MAX: ${SERVER_TOMCAT_THREADS_MAX:-48}
+      SERVER_TOMCAT_THREADS_MIN_SPARE: ${SERVER_TOMCAT_THREADS_MIN_SPARE:-3}
+      SERVER_TOMCAT_ACCEPT_COUNT: ${SERVER_TOMCAT_ACCEPT_COUNT:-32}
+      HIKARI_MAX_POOL_SIZE: ${HIKARI_MAX_POOL_SIZE:-2}
+      HIKARI_MIN_IDLE: ${HIKARI_MIN_IDLE:-1}
+      APP_ASYNC_KEEP_ALIVE_SECONDS: ${APP_ASYNC_KEEP_ALIVE_SECONDS:-30}
+      APP_ASYNC_PARSE_CORE_POOL_SIZE: ${APP_ASYNC_PARSE_CORE_POOL_SIZE:-1}
+      APP_ASYNC_PARSE_MAX_POOL_SIZE: ${APP_ASYNC_PARSE_MAX_POOL_SIZE:-1}
+      APP_ASYNC_PARSE_QUEUE_CAPACITY: ${APP_ASYNC_PARSE_QUEUE_CAPACITY:-20}
+      APP_ASYNC_GENERATION_CORE_POOL_SIZE: ${APP_ASYNC_GENERATION_CORE_POOL_SIZE:-1}
+      APP_ASYNC_GENERATION_MAX_POOL_SIZE: ${APP_ASYNC_GENERATION_MAX_POOL_SIZE:-1}
+      APP_ASYNC_GENERATION_QUEUE_CAPACITY: ${APP_ASYNC_GENERATION_QUEUE_CAPACITY:-20}
+    ports:
+      - "${APP_BIND_HOST:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mysql-bootstrap:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./config:/app/config:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+volumes:
+  mysql_data:
+  redis_data:
+  elasticsearch_data:

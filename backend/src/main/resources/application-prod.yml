@@ -1,0 +1,25 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+app:
+  flyway:
+    auto-repair-enabled: false
+  providers:
+    object-storage: oss
+    search: elasticsearch
+    parse-engine: router
+    pdf-extractor: pdfbox
+    generation-engine: stub
+    ai: openai-compatible
+    courseware-renderer: pptmaster
+  session:
+    store: redis
+  auth:
+    demo-user:
+      enabled: false
+  asr:
+    provider: funasr
+    realtime:
+      provider: dashscope

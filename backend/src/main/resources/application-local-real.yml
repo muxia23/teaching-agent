@@ -1,0 +1,25 @@
+spring:
+  config:
+    activate:
+      on-profile: local-real
+
+app:
+  providers:
+    object-storage: ${OBJECT_STORAGE_PROVIDER:oss}
+    search: ${SEARCH_PROVIDER:elasticsearch}
+    parse-engine: ${PARSE_ENGINE_PROVIDER:router}
+    pdf-extractor: ${PDF_EXTRACTOR_PROVIDER:pdfbox}
+    generation-engine: ${GENERATION_ENGINE_PROVIDER:stub}
+    ai: ${AI_PROVIDER:openai-compatible}
+    courseware-renderer: ${COURSEWARE_RENDERER_PROVIDER:pptmaster}
+  session:
+    store: ${SESSION_STORE:redis}
+  asr:
+    provider: ${ASR_PROVIDER:funasr}
+    realtime:
+      provider: ${ASR_REALTIME_PROVIDER:dashscope}
+      api-key: ${ASR_REALTIME_API_KEY:${ASR_API_KEY:}}
+  elasticsearch:
+    endpoint: ${ELASTICSEARCH_ENDPOINT:http://127.0.0.1:9200}
+    index:
+      fragments: ${ELASTICSEARCH_FRAGMENTS_INDEX:teachingagent_fragments}

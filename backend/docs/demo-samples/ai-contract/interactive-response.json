@@ -1,0 +1,29 @@
+{
+  "success": true,
+  "resource": {
+    "resourceType": "EXTERNAL_INTERACTIVE",
+    "title": "古诗互动练习",
+    "description": "一个可在课堂中直接打开的互动练习资源。",
+    "coverImageUrl": "https://cdn.example.com/cover.png",
+    "launchUrl": "https://interactive.example.com/launch/poem-quiz",
+    "previewUrl": "https://interactive.example.com/preview/poem-quiz",
+    "previewMode": "IFRAME",
+    "previewSupported": true,
+    "previewAspectRatio": "16:9",
+    "previewTitle": "古诗互动练习预览",
+    "previewDescription": "适合课堂演示和课后练习。",
+    "embedAllowed": true,
+    "launchInNewTab": true,
+    "sourcePlatform": "EXTERNAL",
+    "tags": ["互动", "古诗", "练习"],
+    "metadata": {
+      "engine": "remote-ai",
+      "difficulty": "medium",
+      "estimatedDurationMinutes": 5
+    }
+  },
+  "resultSummary": "generated interactive resource draft",
+  "warnings": [],
+  "errorCode": null,
+  "errorMessage": null
+}

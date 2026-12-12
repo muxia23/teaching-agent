@@ -1,0 +1,6410 @@
+openapi: 3.0.3
+info:
+  title: 多模态AI互动式教学智能体后端接口文档（优化版）
+  version: 2.3.0
+  description: '本文档基于项目后端技术方案进行优化，面向 Java 后端工程实现，采用 RESTful 风格设计。
+
+
+    设计原则：
+
+    1. 以资源为中心组织接口，统一使用复数资源名。
+
+    2. 文件管理、解析处理、检索服务、生成任务、结果交付分别建模，职责边界清晰。
+
+    3. 解析、实时转写、课件生成等长耗时操作统一建模为异步任务资源。
+
+    4. 列表接口统一采用 page/pageSize 分页，支持状态与关键词筛选。
+
+    5. 除 204 响应外，统一返回 {code, message, traceId, data} 结构；错误时统一返回 {code, message, traceId, status, errorType, path, timestamp,
+    errors} 结构。
+
+    6. 文件上传默认采用 multipart/form-data，后续可平滑扩展为 OSS 直传。
+
+    7. 接口字段命名采用 camelCase，状态枚举与业务对象命名保持一致。
+
+
+    错误处理说明：
+
+    - 400：请求参数格式错误、路径参数非法、分页参数越界、查询条件不合法。
+
+    - 401：未登录、访问令牌缺失、令牌无效或已过期、刷新令牌失效。
+
+    - 403：已登录但没有资源访问权限或当前角色不具备对应操作权限。
+
+    - 404：项目、资料、任务、片段、产物、互动资源等业务资源不存在。
+
+    - 409：资源状态冲突、重复创建、任务已结束仍尝试更新、依赖资源未就绪。
+
+    - 413：上传文件超出平台允许大小。
+
+    - 415：上传文件 MIME 类型或扩展名不在支持范围内。
+
+    - 422：字段级业务校验失败，例如标题为空、文件格式与类型不匹配、生成配置不完整。
+
+    - 429：登录、检索、任务提交等接口触发频率限制。
+
+    - 500：系统内部异常、下游服务异常、持久化失败。
+
+    - 503：系统健康检查失败、依赖服务不可用或处于维护状态。
+
+
+    错误码约定：
+
+    - 400xx：通用请求错误
+
+    - 401xx：认证鉴权错误
+
+    - 403xx：权限不足
+
+    - 404xx：资源不存在
+
+    - 409xx：状态冲突 / 重复提交
+
+    - 413xx / 415xx / 422xx / 429xx：上传、格式、校验、限流类错误
+
+    - 500xx / 503xx：系统与依赖服务异常
+
+    当前 OpenAPI 仅保留仓库中已实现并已对齐代码行为的接口；诊断类接口 `/health`、`/system/capabilities`、`/system/diagnostics/**` 允许匿名访问。
+
+    '
+servers:
+- url: http://localhost:8080/api/v1
+  description: 本地开发环境
+- url: https://dev.example.com/api/v1
+  description: 测试环境
+- url: https://api.example.com/api/v1
+  description: 生产环境
+tags:
+- name: 01.Auth/Sessions
+  description: 认证与会话管理
+- name: 01.Auth/Users
+  description: 当前登录用户信息
+- name: 02.Teaching/Projects
+  description: 教学项目管理
+- name: 02.Teaching/Materials
+  description: 参考资料上传、存储与访问管理
+- name: 03.Processing/Parse Jobs
+  description: 多模态资料解析任务
+- name: 03.Processing/Transcription Sessions
+  description: 实时语音转写会话
+- name: 04.Knowledge/Fragments
+  description: 解析片段查询与检索
+- name: 05.Generation/Generation Jobs
+  description: PPT 生成任务
+- name: 06.Delivery/Artifacts
+  description: 导出产物与访问链接
+- name: 06.Delivery/Interactive Resources
+  description: H5P / Rive 扩展资源管理
+- name: 07.AI/Understanding
+  description: 前端自然语言指令理解与 AI 转发
+- name: 99.System/Health
+  description: 系统健康检查
+security:
+- bearerAuth: []
+paths:
+  /sessions:
+    post:
+      tags:
+      - 01.Auth/Sessions
+      summary: 创建登录会话
+      description: 邮箱密码登录，成功后返回访问令牌与刷新令牌。为兼容历史客户端，`username` 仍可作为 `email` 别名提交。
+      operationId: createSession
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionCreateRequest'
+      responses:
+        '201':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /session-tokens:
+    post:
+      tags:
+      - 01.Auth/Sessions
+      summary: 创建新的访问令牌
+      description: 使用 refresh token 申请新的令牌对。该接口是当前后端保留的原始刷新入口。
+      operationId: createSessionTokens
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionTokenCreateRequest'
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /sessions/refresh:
+    post:
+      tags:
+      - 01.Auth/Sessions
+      summary: 刷新访问令牌
+      description: 与 /session-tokens 等价的兼容刷新入口，便于前端按 sessions 资源语义调用。
+      operationId: refreshSession
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionTokenCreateRequest'
+      responses:
+        '200':
+          description: 刷新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /sessions/current:
+    delete:
+      tags:
+      - 01.Auth/Sessions
+      summary: 注销当前会话
+      operationId: deleteCurrentSession
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      responses:
+        '204':
+          description: 注销成功
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /users/register/email-verification-codes:
+    post:
+      tags:
+      - 01.Auth/Users
+      summary: 发送注册邮箱验证码
+      description: 向指定邮箱发送注册验证码。当前仅支持注册场景，短时间内重复发送会触发频率限制。
+      operationId: sendRegisterEmailVerificationCode
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailVerificationCodeSendRequest'
+      responses:
+        '202':
+          description: 验证码已发送
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailVerificationCodeSendResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /users/register:
+    post:
+      tags:
+      - 01.Auth/Users
+      summary: 邮箱验证码注册
+      description: 先发送邮箱验证码，再携带验证码、邮箱、密码和姓名完成注册。注册成功后直接返回登录会话。
+      operationId: registerUser
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegisterRequest'
+      responses:
+        '201':
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /users/me:
+    get:
+      tags:
+      - 01.Auth/Users
+      summary: 获取当前登录用户信息
+      operationId: getCurrentUser
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /ai/understand:
+    post:
+      tags:
+      - 07.AI/Understanding
+      summary: 理解前端原始指令
+      description: 接收前端用户原始 instruction 文本，转发给当前 AI provider 的 understand 接口，并返回结构化理解结果。该接口本身不创建 generation job，也不直接触发 MCP 工具链。
+      operationId: understandUserInstruction
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInstructionRequest'
+      responses:
+        '200':
+          description: 转发成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiUnderstandingResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /organizations:
+    get:
+      tags:
+      - 02.Organization
+      summary: 查询我加入的组织
+      operationId: listOrganizations
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - 02.Organization
+      summary: 创建组织
+      description: 可用于创建学校、租户、备课组或部门空间。创建者会自动成为 `OWNER`。
+      operationId: createOrganization
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationCreateRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /organizations/{organizationId}:
+    get:
+      tags:
+      - 02.Organization
+      summary: 查询组织详情
+      operationId: getOrganization
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/organizationIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags:
+      - 02.Organization
+      summary: 更新组织
+      description: 仅 `OWNER` / `ADMIN` 可更新组织元信息。
+      operationId: updateOrganization
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/organizationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationUpdateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /organizations/{organizationId}/members:
+    get:
+      tags:
+      - 02.Organization
+      summary: 查询组织成员
+      operationId: listOrganizationMembers
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/organizationIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationMemberListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - 02.Organization
+      summary: 添加组织成员
+      description: 按邮箱把已注册用户加入组织。仅 `OWNER` / `ADMIN` 可调用。
+      operationId: addOrganizationMember
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/organizationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationMemberCreateRequest'
+      responses:
+        '201':
+          description: 添加成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationMemberResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /organizations/{organizationId}/members/{userId}:
+    patch:
+      tags:
+      - 02.Organization
+      summary: 更新组织成员角色
+      description: 仅 `OWNER` / `ADMIN` 可修改成员角色；`ADMIN` 不能把成员提升为 `OWNER`。
+      operationId: updateOrganizationMember
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/organizationIdPath'
+      - $ref: '#/components/parameters/userIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationMemberUpdateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationMemberResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - 02.Organization
+      summary: 移除组织成员
+      description: 仅 `OWNER` / `ADMIN` 可移除成员；若成员仍拥有该组织下的知识库，会返回冲突。
+      operationId: removeOrganizationMember
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/organizationIdPath'
+      - $ref: '#/components/parameters/userIdPath'
+      responses:
+        '204':
+          description: 移除成功
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects:
+    get:
+      tags:
+      - 02.Teaching/Projects
+      summary: 分页查询知识库
+      description: `project` 在当前后端即知识库容器；共享知识库必须绑定 `organizationId`，仅在该组织内部可见。
+      operationId: listProjects
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/sortDirection'
+      - name: keyword
+        in: query
+        schema:
+          type: string
+        description: 项目名称或描述关键词。
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - DRAFT
+          - ACTIVE
+          - ARCHIVED
+      - name: subject
+        in: query
+        schema:
+          type: string
+      - name: gradeLevel
+        in: query
+        schema:
+          type: string
+      - name: organizationId
+        in: query
+        schema:
+          type: string
+        description: 按组织过滤知识库；适合查询某个学校、备课组或部门空间下的知识库。
+      - name: scope
+        in: query
+        description: 查询范围；`ALL` 包含我创建的知识库和我所在组织内对我可见的共享知识库，`MINE` 仅看我自己的，`SHARED` 仅看我所在组织内的共享知识库。
+        schema:
+          type: string
+          enum:
+          - ALL
+          - MINE
+          - SHARED
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - 02.Teaching/Projects
+      summary: 创建知识库
+      description: 创建 `SHARED` 知识库时必须传 `organizationId`，并且当前用户在该组织内需要是 `OWNER` / `ADMIN` / `EDITOR`。
+      operationId: createProject
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCreateRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}:
+    get:
+      tags:
+      - 02.Teaching/Projects
+      summary: 查询知识库详情
+      operationId: getProject
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags:
+      - 02.Teaching/Projects
+      summary: 更新知识库
+      description: 支持更新知识库元信息、状态、组织归属与共享可见性。组织内 `VIEWER` 不可写。
+      operationId: updateProject
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectUpdateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - 02.Teaching/Projects
+      summary: 删除知识库
+      description: 逻辑删除知识库；仅在没有运行中任务时允许删除。
+      operationId: deleteProject
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      responses:
+        '204':
+          description: 删除成功
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/materials:
+    get:
+      tags:
+      - 02.Teaching/Materials
+      summary: 分页查询项目资料
+      operationId: listProjectMaterials
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/sortDirection'
+      - name: keyword
+        in: query
+        schema:
+          type: string
+        description: 标题或文件名关键词。
+      - name: fileType
+        in: query
+        schema:
+          type: string
+          enum:
+          - PDF
+          - DOCX
+          - PPTX
+          - IMAGE
+          - AUDIO
+          - VIDEO
+      - name: parseStatus
+        in: query
+        schema:
+          type: string
+          enum:
+          - UPLOADED
+          - PARSING
+          - PARSED
+          - FAILED
+          - ARCHIVED
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - 02.Teaching/Materials
+      summary: 上传资料
+      description: '上传教学资料并在项目下创建资料记录。该接口负责“文件接入”和“资料建档”两项职责。
+
+
+        支持上传 pdf、docx、pptx、mp3、wav、mp4 等教学资料。常见失败场景包括：projectId 不存在、文件过大、文件类型不受支持、资料元数据校验失败、项目归档后禁止继续上传。'
+      operationId: createProjectMaterial
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MaterialCreateRequest'
+      responses:
+        '201':
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /materials/{materialId}:
+    get:
+      tags:
+      - 02.Teaching/Materials
+      summary: 查询资料详情
+      operationId: getMaterial
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/materialIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags:
+      - 02.Teaching/Materials
+      summary: 更新资料元信息
+      description: 仅更新资料标题、描述、标签、版本号等元信息，不处理文件内容变更。
+      operationId: updateMaterial
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/materialIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialUpdateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - 02.Teaching/Materials
+      summary: 删除资料
+      description: 逻辑删除资料；若存在运行中的解析任务，则返回状态冲突。
+      operationId: deleteMaterial
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/materialIdPath'
+      responses:
+        '204':
+          description: 删除成功
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /materials/{materialId}/access-link:
+    get:
+      tags:
+      - 02.Teaching/Materials
+      summary: 获取资料访问链接
+      description: '返回原始资料在对象存储中的临时访问链接，用于下载或预览。
+
+
+        返回资料的临时访问链接。若文件尚未完成上传落库、已过期或被删除，可返回 404 或 409。'
+      operationId: getMaterialAccessLink
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/materialIdPath'
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessLinkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/parse-jobs:
+    get:
+      tags:
+      - 03.Processing/Parse Jobs
+      summary: 分页查询解析任务
+      operationId: listProjectParseJobs
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/sortDirection'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - RUNNING
+          - SUCCEEDED
+          - FAILED
+          - PARTIAL_SUCCESS
+          - CANCELED
+      - name: materialId
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseJobListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - 03.Processing/Parse Jobs
+      summary: 创建解析任务
+      description: '对指定资料启动解析流程，属于异步任务型接口。
+
+
+        为指定项目创建资料解析任务。常见失败场景包括：projectId 不存在、当前项目没有可解析资料、已有同类任务在运行、解析策略参数不合法。'
+      operationId: createParseJob
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParseJobCreateRequest'
+      responses:
+        '202':
+          description: 任务已受理
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseJobResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /parse-jobs/{parseJobId}:
+    get:
+      tags:
+      - 03.Processing/Parse Jobs
+      summary: 查询解析任务详情
+      operationId: getParseJob
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/parseJobIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseJobResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags:
+      - 03.Processing/Parse Jobs
+      summary: 更新解析任务状态
+      description: '当前仅支持取消仍处于可取消状态的解析任务。
+
+
+        用于取消、终止或修正解析任务状态。仅允许在特定状态流转规则下执行；若任务已完成或失败，继续修改会返回 409。'
+      operationId: updateParseJob
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/parseJobIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParseJobUpdateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseJobResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/fragments:
+    get:
+      tags:
+      - 04.Knowledge/Fragments
+      summary: 检索项目片段
+      description: '按项目范围对解析后的片段执行关键词检索与结构化筛选。
+
+
+        基于关键词、资料范围、模态、标签等条件对项目片段进行检索。常见失败场景包括：项目不存在、分页参数错误、检索条件冲突、调用频率过高。'
+      operationId: searchProjectFragments
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/sortDirection'
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+        description: 检索关键词。
+      - name: materialId
+        in: query
+        schema:
+          type: string
+      - name: fragmentType
+        in: query
+        schema:
+          type: string
+          enum:
+          - TITLE
+          - PARAGRAPH
+          - TABLE
+          - LIST
+          - OCR_TEXT
+          - SLIDE_NOTE
+          - AUDIO_TRANSCRIPT
+          - VIDEO_TRANSCRIPT
+      - name: anchorType
+        in: query
+        schema:
+          type: string
+          enum:
+          - PAGE_PARAGRAPH
+          - HEADING_PARAGRAPH
+          - SLIDE_BLOCK
+          - OCR_BLOCK
+          - AUDIO_SEGMENT
+          - VIDEO_SEGMENT
+      responses:
+        '200':
+          description: 检索成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FragmentListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /fragments/{fragmentId}:
+    get:
+      tags:
+      - 04.Knowledge/Fragments
+      summary: 查询片段详情
+      operationId: getFragment
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/fragmentIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FragmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/fragments/export:
+    post:
+      tags:
+      - 04.Knowledge/Fragments
+      summary: 导出项目片段
+      description: 将当前项目内已解析的 fragments 导出为 txt 或 json 文件，上传到对象存储并返回签名下载链接。用于 AI 服务、外部检索服务或人工校验直接消费解析结果。
+      operationId: exportProjectFragments
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FragmentExportRequest'
+      responses:
+        '200':
+          description: 导出成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FragmentExportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/transcription-sessions:
+    get:
+      tags:
+      - 03.Processing/Transcription Sessions
+      summary: 分页查询转写会话
+      operationId: listProjectTranscriptionSessions
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/sortDirection'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - CREATED
+          - CONNECTING
+          - RUNNING
+          - COMPLETED
+          - FAILED
+          - CLOSED
+      - name: keyword
+        in: query
+        schema:
+          type: string
+        description: 会话标题关键词。
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscriptionSessionListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - 03.Processing/Transcription Sessions
+      summary: 创建实时转写会话
+      description: 用于课堂语音输入场景，返回建立 WebSocket 连接所需的会话信息。
+      operationId: createProjectTranscriptionSession
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranscriptionSessionCreateRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscriptionSessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/transcription-jobs/from-audio:
+    post:
+      tags:
+      - 03.Processing/Transcription Sessions
+      summary: 从音频对象创建离线转写任务
+      description: 基于已上传到对象存储的音频文件创建离线转写会话，适合音频文件转写或视频抽音频后的批量识别场景。
+      operationId: createProjectAudioTranscriptionJob
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranscriptionFromAudioRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscriptionSessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/transcription-jobs/uploaded-audio:
+    post:
+      tags:
+      - 03.Processing/Transcription Sessions
+      summary: 直传音频并立即返回转写结果
+      description: 通过 multipart/form-data 直接上传音频文件，服务端在同一次请求内完成音频落库、转写会话创建和结果返回，适合轻量单文件转写场景。
+      operationId: transcribeUploadedAudio
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                title:
+                  type: string
+                  example: 课堂录音.wav
+                language:
+                  type: string
+                  example: zh
+                enableTimestamps:
+                  type: boolean
+                  default: true
+                enablePunctuation:
+                  type: boolean
+                  default: true
+              required:
+              - file
+      responses:
+        '201':
+          description: 转写成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioTranscriptionResultResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/transcription-sessions/realtime:
+    post:
+      tags:
+      - 03.Processing/Transcription Sessions
+      summary: 创建实时 WebSocket 转写会话
+      description: |-
+        创建实时转写会话并返回客户端建立 WebSocket 音频上传链路所需的连接信息。
+
+        前端推荐接入顺序：
+        1. 调用本接口创建实时会话，拿到 `sessionId`、`wsUrl`、`ackDestination`、`resultDestination`。
+        2. 使用 `Authorization: Bearer <accessToken>` 连接 `wsUrl`，协议为 STOMP over WebSocket。
+        3. 发送 `RealtimeTranscriptionStartMessage` 到 `/app/transcribe/start`。
+        4. 持续发送 `RealtimeTranscriptionAudioMessage` 到 `/app/transcribe/audio`。
+        5. 订阅 `ackDestination` 与 `resultDestination`，接收 `RealtimeTranscriptionSession` 和 `RealtimeTranscriptionUpdate`。
+        6. 结束录音时发送 `RealtimeTranscriptionStopMessage` 到 `/app/transcribe/stop`，或调用 `DELETE /transcription-sessions/{transcriptionSessionId}` 关闭会话。
+      operationId: createRealtimeTranscriptionSession
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RealtimeTranscriptionSessionRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealtimeTranscriptionSessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /transcription-sessions/{transcriptionSessionId}/realtime:
+    get:
+      tags:
+      - 03.Processing/Transcription Sessions
+      summary: 查询实时 WebSocket 转写会话详情
+      description: 返回实时转写会话的当前状态以及前端恢复连接所需的 `wsUrl`、订阅地址和结果汇总。适合断线重连、刷新页面后恢复实时语音输入场景。
+      operationId: getRealtimeTranscriptionSession
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/transcriptionSessionIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealtimeTranscriptionSessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /ws/transcribe:
+    get:
+      tags:
+      - 03.Processing/Transcription Sessions
+      summary: 实时转写 WebSocket 握手与消息协议
+      description: |-
+        该端点用于建立实时语音输入 WebSocket 连接，服务端使用 STOMP over WebSocket 协议。
+
+        握手要求：
+        - 优先在 WebSocket 握手请求头中传 `Authorization: Bearer <accessToken>`
+        - 若客户端受限无法设置握手头，也可在 STOMP `CONNECT` 帧的原生头中传同名 `Authorization`
+        - 连接地址：优先使用 `RealtimeTranscriptionSession.wsUrl`
+
+        订阅地址：
+        - `ackDestination`：收到 `RealtimeTranscriptionSession`
+        - `resultDestination`：收到 `RealtimeTranscriptionUpdate`
+        - `/user/queue/transcribe/errors`：收到 `RealtimeTranscriptionError`
+
+        发送地址：
+        - `/app/transcribe/start`，消息体使用 `RealtimeTranscriptionStartMessage`
+        - `/app/transcribe/audio`，消息体使用 `RealtimeTranscriptionAudioMessage`
+        - `/app/transcribe/stop`，消息体使用 `RealtimeTranscriptionStopMessage`
+
+        协议说明：
+        - `start` 可传已有 `sessionId` 进入已创建会话，也可直接传 `projectId` 由服务端创建实时会话。
+        - `audioBase64` 需要传 Base64 编码后的音频块，建议前端按短分片连续发送。
+        - `stop` 后服务端会推送最终一次 `RealtimeTranscriptionUpdate`，状态通常为 `COMPLETED`。
+      operationId: handshakeRealtimeTranscriptionWebSocket
+      responses:
+        '101':
+          description: Switching Protocols，握手成功并升级为 WebSocket 连接
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /transcription-sessions/{transcriptionSessionId}:
+    get:
+      tags:
+      - 03.Processing/Transcription Sessions
+      summary: 查询转写会话详情
+      operationId: getTranscriptionSession
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/transcriptionSessionIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscriptionSessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - 03.Processing/Transcription Sessions
+      summary: 结束转写会话
+      description: 主动关闭仍在运行中的转写会话。
+      operationId: deleteTranscriptionSession
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/transcriptionSessionIdPath'
+      responses:
+        '204':
+          description: 结束成功
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /transcription-sessions/{transcriptionSessionId}/segments:
+    get:
+      tags:
+      - 03.Processing/Transcription Sessions
+      summary: 分页查询转写片段
+      operationId: listTranscriptionSegments
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/transcriptionSessionIdPath'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/sortDirection'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscriptSegmentListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/generation-jobs:
+    get:
+      tags:
+      - 05.Generation/Generation Jobs
+      summary: 分页查询生成任务
+      operationId: listProjectGenerationJobs
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/sortDirection'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - RUNNING
+          - SUCCEEDED
+          - FAILED
+          - CANCELED
+      - name: outputType
+        in: query
+        schema:
+          type: string
+          enum:
+          - COURSEWARE
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationJobListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - 05.Generation/Generation Jobs
+      summary: 创建生成任务
+      description: '用于发起课件生成任务。任务执行完成后可通过产物接口获取导出文件。
+
+
+        创建 PPT 生成任务。常见失败场景包括：项目不存在、必要资料尚未解析完成、生成目标为空、生成配置缺失、同一项目存在冲突中的生成任务。
+
+
+        注意：请求体字段校验优先于 projectId 存在性校验。若缺少 sourceSelection 等必填字段，会先返回 422；只有请求体结构合法时，projectId 不存在才返回 404。'
+      operationId: createProjectGenerationJob
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerationJobCreateRequest'
+      responses:
+        '202':
+          description: 任务已受理
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationJobResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /generation-jobs/{generationJobId}:
+    get:
+      tags:
+      - 05.Generation/Generation Jobs
+      summary: 查询生成任务详情
+      operationId: getGenerationJob
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/generationJobIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationJobResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags:
+      - 05.Generation/Generation Jobs
+      summary: 取消生成任务
+      description: '当前仅支持将生成任务更新为 `CANCELED`。
+
+
+        仅允许取消仍处于可取消状态的任务；若任务已完成、已失败或已取消，继续调用会返回 409。'
+      operationId: updateGenerationJob
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/generationJobIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerationJobUpdateRequest'
+            example:
+              desiredStatus: CANCELED
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationJobResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /generation-jobs/{generationJobId}/sources:
+    post:
+      tags:
+      - 05.Generation/Generation Sources
+      summary: 上传生成源文件
+      description: AI 同学上传原始源文件。后端记录 source，并在 autoStartRender=true 时于事务提交后异步触发渲染；若未上传 file，则会按任务 outputType 自动回退到系统内置默认文件。
+      operationId: uploadGenerationSource
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/generationJobIdPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GenerationSourceCreateRequest'
+      responses:
+        '201':
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationSourceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags:
+      - 05.Generation/Generation Sources
+      summary: 查询生成任务源文件列表
+      operationId: listGenerationSources
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/generationJobIdPath'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationSourceListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /generation-sources/{generationSourceId}:
+    get:
+      tags:
+      - 05.Generation/Generation Sources
+      summary: 查询生成源文件详情
+      operationId: getGenerationSource
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/generationSourceIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationSourceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /generation-sources/{generationSourceId}/access-link:
+    get:
+      tags:
+      - 05.Generation/Generation Sources
+      summary: 获取生成源文件访问链接
+      description: 返回生成源文件在对象存储中的临时访问链接，用于前端预览默认回退源文件或下载已上传的源文件。
+      operationId: getGenerationSourceAccessLink
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/generationSourceIdPath'
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessLinkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /generation-jobs/{generationJobId}/artifacts:
+    get:
+      tags:
+      - 06.Delivery/Artifacts
+      summary: 查询任务产物列表
+      operationId: listGenerationJobArtifacts
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/generationJobIdPath'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/artifacts:
+    get:
+      tags:
+      - 06.Delivery/Artifacts
+      summary: 分页查询项目产物
+      operationId: listProjectArtifacts
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/sortDirection'
+      - name: artifactType
+        in: query
+        schema:
+          type: string
+          enum:
+          - COURSEWARE_PPTX
+          - COURSEWARE_SVG_PAGES
+          - COURSEWARE_PDF
+          - COURSEWARE_HTML
+          - COURSEWARE_MARKDOWN
+      - name: generationJobId
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /artifacts/{artifactId}:
+    get:
+      tags:
+      - 06.Delivery/Artifacts
+      summary: 查询产物详情
+      operationId: getArtifact
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/artifactIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /artifacts/{artifactId}/access-link:
+    get:
+      tags:
+      - 06.Delivery/Artifacts
+      summary: 获取产物访问链接
+      description: '返回导出文件的临时访问链接，用于下载或预览。
+
+
+        返回产物的临时下载链接。若导出文件尚未生成完成或已被清理，可返回 404 或 409。'
+      operationId: getArtifactAccessLink
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/artifactIdPath'
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessLinkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /projects/{projectId}/interactive-resources:
+    get:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 分页查询互动资源
+      operationId: listProjectInteractiveResources
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/sortDirection'
+      - name: resourceType
+        in: query
+        schema:
+          $ref: '#/components/schemas/InteractiveResourceType'
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/InteractiveResourceStatus'
+      - name: keyword
+        in: query
+        schema:
+          type: string
+        description: 按标题或描述做关键词筛选。
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractiveResourceListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 创建互动资源
+      description: 登记项目下的 H5P / Rive / 外部互动资源链接与元数据。当前后端只管理链接、元数据、项目关系与访问交付，不负责生成互动内容或动画内容。
+      operationId: createProjectInteractiveResource
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/projectIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InteractiveResourceCreateRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractiveResourceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /interactive-resources/{resourceId}:
+    get:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 查询互动资源详情
+      operationId: getInteractiveResource
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/interactiveResourceIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractiveResourceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 更新互动资源
+      operationId: updateInteractiveResource
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/interactiveResourceIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InteractiveResourceUpdateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractiveResourceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 删除互动资源
+      operationId: deleteInteractiveResource
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/interactiveResourceIdPath'
+      responses:
+        '204':
+          description: 删除成功
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /interactive-resources/{resourceId}/access-link:
+    get:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 获取互动资源访问链接
+      description: 优先返回 ACTIVE 资源的托管 PRIMARY 文件访问链接；若不存在托管主文件，则回退到 launchUrl；历史数据仅存在 accessUrl 时继续兼容；三者都不存在时返回冲突错误。
+      operationId: getInteractiveResourceAccessLink
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/interactiveResourceIdPath'
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessLinkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /interactive-resources/{resourceId}/preview-config:
+    get:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 获取互动资源预览配置
+      description: 返回前端进行嵌入式预览判断所需的统一配置。优先使用托管 PREVIEW 文件，其次使用 previewUrl；若资源不可预览，则返回 NONE 模式及封面信息。
+      operationId: getInteractiveResourcePreviewConfig
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/interactiveResourceIdPath'
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractiveResourcePreviewConfigResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /interactive-resources/{resourceId}/files:
+    post:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 上传互动资源文件
+      operationId: uploadInteractiveResourceFile
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/interactiveResourceIdPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InteractiveResourceFileUploadRequest'
+      responses:
+        '201':
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractiveResourceFileResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 查询互动资源文件列表
+      operationId: listInteractiveResourceFiles
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/interactiveResourceIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractiveResourceFileListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /interactive-resource-files/{fileId}:
+    get:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 查询互动资源文件详情
+      operationId: getInteractiveResourceFile
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/interactiveResourceFileIdPath'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractiveResourceFileResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /interactive-resource-files/{fileId}/access-link:
+    get:
+      tags:
+      - 06.Delivery/Interactive Resources
+      summary: 获取互动资源文件访问链接
+      operationId: getInteractiveResourceFileAccessLink
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      - $ref: '#/components/parameters/interactiveResourceFileIdPath'
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessLinkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /health:
+    get:
+      tags:
+      - 99.System/Health
+      summary: 系统健康检查
+      operationId: getHealthStatus
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      responses:
+        '200':
+          description: 服务可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /system/capabilities:
+    get:
+      tags:
+      - 99.System/Health
+      summary: 查询系统能力与演示诊断
+      description: 返回当前 profile/provider 组合，以及 pptmaster-service（PPTX 导出）的预检查结果。demo 模式下可用于确认服务已切到 stub/provider-friendly 链路。
+      operationId: getSystemCapabilities
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemCapabilitiesResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /system/diagnostics/ppt:
+    get:
+      tags:
+      - 99.System/Health
+      summary: 查询 PPT 渲染诊断
+      description: 返回 pptmaster-service 真实 PPTX 导出的就绪检测结果，可用于部署前预检查与现场故障定位。
+      operationId: getPptDiagnostics
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PptEnvironmentResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /system/diagnostics/object-storage:
+    get:
+      tags:
+      - 99.System/Health
+      summary: 查询对象存储诊断
+      description: 返回当前 object storage provider、OSS 配置完整度与健康探测结果。
+      operationId: getObjectStorageDiagnostics
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectStorageDiagnosticsResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /system/diagnostics/media:
+    get:
+      tags:
+      - 99.System/Health
+      summary: 查询 FFmpeg / ASR 诊断
+      description: 返回 FFmpeg、批量 ASR、实时 ASR 的最小部署前提与缺失依赖。
+      operationId: getMediaDiagnostics
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaProcessingDiagnosticsResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /system/diagnostics/ai:
+    get:
+      tags:
+      - 99.System/Health
+      summary: 查询 AI provider 诊断
+      description: 返回当前 AI provider 模式、remote 配置完整度、健康探针状态，以及远程 AI 联调所需的最小诊断信息。该接口允许匿名访问，适合部署前排障。
+      operationId: getAiDiagnostics
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/traceIdHeader'
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiDiagnosticsResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    traceIdHeader:
+      name: X-Trace-Id
+      in: header
+      required: false
+      description: 链路追踪 ID；未传时由服务端自动生成。
+      schema:
+        type: string
+    page:
+      name: page
+      in: query
+      required: false
+      description: 页码，从 1 开始。
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    pageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: 每页条数。
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+    sortDirection:
+      name: sortDirection
+      in: query
+      required: false
+      description: 排序方向。
+      schema:
+        type: string
+        enum:
+        - ASC
+        - DESC
+        default: DESC
+    organizationIdPath:
+      name: organizationId
+      in: path
+      required: true
+      description: 组织 ID
+      schema:
+        type: string
+    userIdPath:
+      name: userId
+      in: path
+      required: true
+      description: 用户 ID
+      schema:
+        type: string
+    projectIdPath:
+      name: projectId
+      in: path
+      required: true
+      description: 项目 ID
+      schema:
+        type: string
+    materialIdPath:
+      name: materialId
+      in: path
+      required: true
+      description: 资料 ID
+      schema:
+        type: string
+    parseJobIdPath:
+      name: parseJobId
+      in: path
+      required: true
+      description: 解析任务 ID
+      schema:
+        type: string
+    fragmentIdPath:
+      name: fragmentId
+      in: path
+      required: true
+      description: 片段 ID
+      schema:
+        type: string
+    transcriptionSessionIdPath:
+      name: transcriptionSessionId
+      in: path
+      required: true
+      description: 转写会话 ID
+      schema:
+        type: string
+    generationJobIdPath:
+      name: generationJobId
+      in: path
+      required: true
+      description: 生成任务 ID
+      schema:
+        type: string
+    generationSourceIdPath:
+      name: generationSourceId
+      in: path
+      required: true
+      description: 生成源文件 ID
+      schema:
+        type: string
+    artifactIdPath:
+      name: artifactId
+      in: path
+      required: true
+      description: 产物 ID
+      schema:
+        type: string
+    interactiveResourceIdPath:
+      name: resourceId
+      in: path
+      required: true
+      description: 互动资源 ID
+      schema:
+        type: string
+    interactiveResourceFileIdPath:
+      name: fileId
+      in: path
+      required: true
+      description: 互动资源文件 ID
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: 请求格式错误、参数类型错误、分页参数越界或路径参数不合法。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            BadRequestExample:
+              $ref: '#/components/examples/BadRequestExample'
+    Unauthorized:
+      description: 未登录、缺少令牌、令牌无效、令牌过期或刷新令牌不可用。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            UnauthorizedMissingTokenExample:
+              $ref: '#/components/examples/UnauthorizedMissingTokenExample'
+            UnauthorizedExpiredTokenExample:
+              $ref: '#/components/examples/UnauthorizedExpiredTokenExample'
+    Forbidden:
+      description: 当前用户已完成认证，但没有对应资源的访问或操作权限。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            ForbiddenExample:
+              $ref: '#/components/examples/ForbiddenExample'
+    NotFound:
+      description: 请求的业务资源不存在。可用于项目、资料、任务、片段、产物、互动资源等对象。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            ProjectNotFoundExample:
+              $ref: '#/components/examples/ProjectNotFoundExample'
+            MaterialNotFoundExample:
+              $ref: '#/components/examples/MaterialNotFoundExample'
+            ParseJobNotFoundExample:
+              $ref: '#/components/examples/ParseJobNotFoundExample'
+            GenerationJobNotFoundExample:
+              $ref: '#/components/examples/GenerationJobNotFoundExample'
+            ArtifactNotFoundExample:
+              $ref: '#/components/examples/ArtifactNotFoundExample'
+    Conflict:
+      description: 资源状态冲突、重复提交、重复创建，或依赖资源状态尚未满足当前操作条件。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            ConflictExample:
+              $ref: '#/components/examples/ConflictExample'
+    PayloadTooLarge:
+      description: 上传文件超过系统允许大小。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            PayloadTooLargeExample:
+              $ref: '#/components/examples/PayloadTooLargeExample'
+    UnsupportedMediaType:
+      description: 上传文件 MIME 类型、扩展名或内容格式不在平台支持范围内。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            UnsupportedMediaTypeExample:
+              $ref: '#/components/examples/UnsupportedMediaTypeExample'
+    UnprocessableEntity:
+      description: 请求结构合法，但字段级或业务级校验未通过。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            ValidationErrorExample:
+              $ref: '#/components/examples/ValidationErrorExample'
+    TooManyRequests:
+      description: 触发接口限流、轮询过快或短时间重复提交。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            TooManyRequestsExample:
+              $ref: '#/components/examples/TooManyRequestsExample'
+    InternalServerError:
+      description: 系统内部异常、下游依赖异常或持久化失败。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            InternalServerErrorExample:
+              $ref: '#/components/examples/InternalServerErrorExample'
+    ServiceUnavailable:
+      description: 服务维护中或核心依赖不可用。
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            ServiceUnavailableExample:
+              $ref: '#/components/examples/ServiceUnavailableExample'
+  schemas:
+    SuccessEnvelope:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 0
+          description: 业务码，0 表示成功。
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+          example: 0f5cc2a9d3d34fd2b7f65c1d8e996d72
+      required:
+      - code
+      - message
+      - traceId
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        pageSize:
+          type: integer
+          example: 10
+        total:
+          type: integer
+          example: 138
+        totalPages:
+          type: integer
+          example: 14
+        hasNext:
+          type: boolean
+          example: true
+      required:
+      - page
+      - pageSize
+      - total
+      - totalPages
+      - hasNext
+    FieldError:
+      type: object
+      description: 字段级错误详情，用于说明具体是哪个字段、哪个位置以及何种原因导致校验失败。
+      properties:
+        field:
+          type: string
+          description: 出错字段名。
+          example: pageSize
+        location:
+          type: string
+          description: 参数所在位置。
+          enum:
+          - path
+          - query
+          - header
+          - body
+          - formData
+          example: query
+        reason:
+          type: string
+          description: 错误原因。
+          example: pageSize 必须位于 1 到 100 之间
+        rejectedValue:
+          description: 被拒绝的输入值。
+          nullable: true
+          example: 200
+        rule:
+          type: string
+          description: 触发的校验规则标识，可映射到后端注解或业务规则。
+          example: Range(1,100)
+      required:
+      - field
+      - location
+      - reason
+    ErrorResponse:
+      type: object
+      description: 统一错误响应体。除 204 外，所有异常响应均建议返回该结构，便于前端、日志平台和 ApiFox Mock 统一处理。
+      properties:
+        code:
+          type: integer
+          description: 业务错误码。建议与 HTTP 状态码组合管理，例如 40401 表示项目不存在。
+          example: 40401
+        message:
+          type: string
+          description: 面向调用方的简明错误说明。
+          example: 项目不存在
+        traceId:
+          type: string
+          description: 请求链路追踪标识，便于日志排查。
+          example: 0f5cc2a9d3d34fd2b7f65c1d8e996d72
+        status:
+          type: integer
+          description: HTTP 状态码镜像值。
+          example: 404
+        errorType:
+          type: string
+          description: 错误分类。
+          enum:
+          - BAD_REQUEST
+          - UNAUTHORIZED
+          - FORBIDDEN
+          - NOT_FOUND
+          - CONFLICT
+          - PAYLOAD_TOO_LARGE
+          - UNSUPPORTED_MEDIA_TYPE
+          - VALIDATION_ERROR
+          - RATE_LIMITED
+          - INTERNAL_ERROR
+          - SERVICE_UNAVAILABLE
+          example: NOT_FOUND
+        path:
+          type: string
+          description: 请求路径。
+          example: /api/v1/projects/proj_001
+        timestamp:
+          type: string
+          format: date-time
+          description: 服务端产生错误的时间。
+          example: '2026-03-09T11:56:20Z'
+        errors:
+          type: array
+          description: 字段级错误明细，参数或业务校验失败时返回。
+          items:
+            $ref: '#/components/schemas/FieldError'
+        suggestion:
+          type: string
+          description: 建议调用方采取的修复方式，适合在上传、鉴权、校验类错误中提供。
+          example: 请检查 projectId 是否正确，或确认当前账号具备访问权限
+      required:
+      - code
+      - message
+      - traceId
+      - status
+      - errorType
+      - path
+      - timestamp
+    SessionCreateRequest:
+      type: object
+      description: 邮箱密码登录请求。demo/local 默认可使用 teacher01@example.com / 123456；为兼容历史客户端，也接受 `username` 作为 `email` 别名。
+      properties:
+        email:
+          type: string
+          format: email
+          example: teacher01@example.com
+        username:
+          type: string
+          deprecated: true
+          example: teacher01
+        password:
+          type: string
+          format: password
+          example: '123456'
+      required:
+      - email
+      - password
+    EmailVerificationCodeSendRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: teacher@example.com
+      required:
+      - email
+    EmailVerificationCodeSend:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: teacher@example.com
+        scene:
+          type: string
+          enum:
+          - REGISTER
+          example: REGISTER
+        provider:
+          type: string
+          example: stub
+        expiresIn:
+          type: integer
+          example: 300
+        resendCooldownSeconds:
+          type: integer
+          example: 60
+      required:
+      - email
+      - scene
+      - provider
+      - expiresIn
+      - resendCooldownSeconds
+    UserRegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: teacher@example.com
+        password:
+          type: string
+          format: password
+          example: StrongPassword123!
+        name:
+          type: string
+          example: 某某中学高一备课组老师
+        verificationCode:
+          type: string
+          example: '123456'
+      required:
+      - email
+      - password
+      - name
+      - verificationCode
+    SessionTokenCreateRequest:
+      type: object
+      description: 用于 /session-tokens 或 /sessions/refresh 的刷新令牌请求体。
+      properties:
+        refreshToken:
+          type: string
+          example: eyJhbGciOi...
+      required:
+      - refreshToken
+    UserInstructionRequest:
+      type: object
+      description: 前端用户原始自然语言指令请求体。
+      properties:
+        instruction:
+          type: string
+          description: 需要转发给 AI 的原始 instruction 文本。
+          example: 帮我生成一个关于荷塘月色的PPT，学科是语文，七年级
+      required:
+      - instruction
+    UserSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: usr_1001
+        name:
+          type: string
+          example: 张老师
+      required:
+      - id
+      - name
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          example: usr_1001
+        username:
+          type: string
+          example: teacher01@example.com
+        name:
+          type: string
+          example: 张老师
+        email:
+          type: string
+          format: email
+          example: teacher01@example.com
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - TEACHER
+          - OPERATOR
+          example: TEACHER
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - username
+      - name
+      - role
+      - createdAt
+    SessionTokenBundle:
+      type: object
+      properties:
+        tokenType:
+          type: string
+          example: Bearer
+        accessToken:
+          type: string
+          example: eyJhbGciOi...
+        expiresIn:
+          type: integer
+          example: 7200
+          description: access token 有效期，单位秒。
+        refreshToken:
+          type: string
+          example: eyJhbGciOi...
+        refreshExpiresIn:
+          type: integer
+          example: 604800
+          description: refresh token 有效期，单位秒。
+        user:
+          $ref: '#/components/schemas/UserSummary'
+      required:
+      - tokenType
+      - accessToken
+      - expiresIn
+      - refreshToken
+      - refreshExpiresIn
+      - user
+    OrganizationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: org_1001
+        name:
+          type: string
+          example: 某某中学高一备课组
+        type:
+          type: string
+          enum:
+          - TENANT
+          - SCHOOL
+          - TEACHING_GROUP
+          - DEPARTMENT
+          example: TEACHING_GROUP
+        role:
+          type: string
+          enum:
+          - OWNER
+          - ADMIN
+          - EDITOR
+          - VIEWER
+          example: EDITOR
+      required:
+      - id
+      - name
+      - type
+    Organization:
+      type: object
+      properties:
+        id:
+          type: string
+          example: org_1001
+        name:
+          type: string
+          example: 某某中学高一备课组
+        type:
+          type: string
+          enum:
+          - TENANT
+          - SCHOOL
+          - TEACHING_GROUP
+          - DEPARTMENT
+          example: TEACHING_GROUP
+        description:
+          type: string
+          example: 高一语文组内共享空间
+        owner:
+          $ref: '#/components/schemas/UserSummary'
+        currentRole:
+          type: string
+          enum:
+          - OWNER
+          - ADMIN
+          - EDITOR
+          - VIEWER
+          example: OWNER
+        memberCount:
+          type: integer
+          example: 12
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - type
+      - owner
+      - memberCount
+      - createdAt
+      - updatedAt
+    OrganizationCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: 某某中学高一备课组
+        type:
+          type: string
+          enum:
+          - TENANT
+          - SCHOOL
+          - TEACHING_GROUP
+          - DEPARTMENT
+          example: TEACHING_GROUP
+        description:
+          type: string
+          example: 高一语文组内共享空间
+      required:
+      - name
+      - type
+    OrganizationUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - TENANT
+          - SCHOOL
+          - TEACHING_GROUP
+          - DEPARTMENT
+        description:
+          type: string
+    OrganizationMember:
+      type: object
+      properties:
+        userId:
+          type: string
+          example: usr_1002
+        name:
+          type: string
+          example: 李老师
+        email:
+          type: string
+          format: email
+          example: teacher2@example.com
+        role:
+          type: string
+          enum:
+          - OWNER
+          - ADMIN
+          - EDITOR
+          - VIEWER
+          example: VIEWER
+        joinedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - userId
+      - name
+      - email
+      - role
+      - joinedAt
+      - updatedAt
+    OrganizationMemberCreateRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: teacher2@example.com
+        role:
+          type: string
+          enum:
+          - OWNER
+          - ADMIN
+          - EDITOR
+          - VIEWER
+          example: EDITOR
+      required:
+      - email
+      - role
+    OrganizationMemberUpdateRequest:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - OWNER
+          - ADMIN
+          - EDITOR
+          - VIEWER
+          example: VIEWER
+      required:
+      - role
+    ProjectMetrics:
+      type: object
+      properties:
+        materialCount:
+          type: integer
+          example: 8
+        parsedMaterialCount:
+          type: integer
+          example: 6
+        fragmentCount:
+          type: integer
+          example: 326
+        parseJobCount:
+          type: integer
+          example: 5
+        generationJobCount:
+          type: integer
+          example: 3
+        artifactCount:
+          type: integer
+          example: 4
+        interactiveResourceCount:
+          type: integer
+          example: 2
+      required:
+      - materialCount
+      - parsedMaterialCount
+      - fragmentCount
+      - parseJobCount
+      - generationJobCount
+      - artifactCount
+      - interactiveResourceCount
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+          example: proj_1001
+        name:
+          type: string
+          example: 某某中学高一备课组共享知识库
+        subject:
+          type: string
+          example: 语文
+        gradeLevel:
+          type: string
+          example: 七年级
+        semester:
+          type: string
+          example: 上学期
+        chapterTitle:
+          type: string
+          example: 第一单元
+        description:
+          type: string
+          example: 用于生成导学课件
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - ACTIVE
+          - ARCHIVED
+          example: ACTIVE
+        tags:
+          type: array
+          items:
+            type: string
+          example:
+          - 古诗
+          - 导学
+        owner:
+          $ref: '#/components/schemas/UserSummary'
+        organizationId:
+          type: string
+          example: org_1001
+        organization:
+          $ref: '#/components/schemas/OrganizationSummary'
+        visibility:
+          type: string
+          enum:
+          - PRIVATE
+          - SHARED
+          example: SHARED
+        accessLevel:
+          type: string
+          enum:
+          - OWNER
+          - ADMIN
+          - EDITOR
+          - VIEWER
+          example: OWNER
+        metrics:
+          $ref: '#/components/schemas/ProjectMetrics'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - subject
+      - status
+      - owner
+      - visibility
+      - accessLevel
+      - metrics
+      - createdAt
+      - updatedAt
+    ProjectCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: 七年级上册第一单元古诗导学
+        subject:
+          type: string
+          example: 语文
+        gradeLevel:
+          type: string
+          example: 七年级
+        semester:
+          type: string
+          example: 上学期
+        chapterTitle:
+          type: string
+          example: 第一单元
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        organizationId:
+          type: string
+          description: 组织 ID。创建共享知识库时必填；仅 `OWNER` / `ADMIN` / `EDITOR` 可在该组织下创建知识库。
+          example: org_1001
+        visibility:
+          type: string
+          description: 知识库可见性。`SHARED` 必须配合 `organizationId` 使用；`PRIVATE` 仅自己可见。
+          enum:
+          - PRIVATE
+          - SHARED
+          example: SHARED
+      required:
+      - name
+      - subject
+    ProjectUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        subject:
+          type: string
+        gradeLevel:
+          type: string
+        semester:
+          type: string
+        chapterTitle:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - ACTIVE
+          - ARCHIVED
+        tags:
+          type: array
+          items:
+            type: string
+        organizationId:
+          type: string
+          description: 组织 ID。共享知识库切换组织时需要确保当前用户在目标组织内具有写权限。
+        visibility:
+          type: string
+          enum:
+          - PRIVATE
+          - SHARED
+    MaterialTechnicalMeta:
+      type: object
+      properties:
+        checksum:
+          type: string
+          example: 9d5ed678fe57bcca610140957afab571
+        pageCount:
+          type: integer
+          example: 24
+        slideCount:
+          type: integer
+          example: 18
+        durationSeconds:
+          type: integer
+          example: 540
+        detectedLanguage:
+          type: string
+          example: zh-CN
+    MaterialSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: mat_1001
+        projectId:
+          type: string
+          example: proj_1001
+        uploadedBy:
+          type: string
+          example: usr_1001
+        materialType:
+          type: string
+          enum:
+          - PDF
+          - DOCX
+          - PPTX
+          - IMAGE
+          - AUDIO
+          - VIDEO
+          example: PDF
+        fileName:
+          type: string
+          example: 教材原文.pdf
+        title:
+          type: string
+          example: 部编版七年级语文第一单元教材.pdf
+        originalFileName:
+          type: string
+          example: 教材原文.pdf
+        fileType:
+          type: string
+          enum:
+          - PDF
+          - DOCX
+          - PPTX
+          - IMAGE
+          - AUDIO
+          - VIDEO
+          example: PDF
+        mimeType:
+          type: string
+          example: application/pdf
+        fileSize:
+          type: integer
+          example: 12563874
+        language:
+          type: string
+          example: zh-CN
+        parseStatus:
+          type: string
+          enum:
+          - UPLOADED
+          - PARSING
+          - PARSED
+          - FAILED
+          - ARCHIVED
+          example: PARSED
+        uploadStatus:
+          type: string
+          enum:
+          - PENDING
+          - UPLOADING
+          - UPLOADED
+          - STORED
+          - FAILED
+          example: UPLOADED
+        storageProvider:
+          type: string
+          example: oss
+        storageKey:
+          type: string
+          example: projects/proj_1001/materials/mat_1001/教材原文.pdf
+        storagePath:
+          type: string
+          example: oss://your-bucket/projects/proj_1001/materials/mat_1001/教材原文.pdf
+        versionLabel:
+          type: string
+          example: v1.0
+        tags:
+          type: array
+          items:
+            type: string
+          example:
+          - 教材
+          - 核心资料
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - projectId
+      - title
+      - fileType
+      - mimeType
+      - fileSize
+      - parseStatus
+      - uploadStatus
+      - storageProvider
+      - storageKey
+      - createdAt
+      - updatedAt
+    MaterialDetail:
+      allOf:
+      - $ref: '#/components/schemas/MaterialSummary'
+      - type: object
+        properties:
+          description:
+            type: string
+          latestParseJobId:
+            type: string
+            example: pj_1001
+          latestParsedAt:
+            type: string
+            format: date-time
+          technicalMeta:
+            $ref: '#/components/schemas/MaterialTechnicalMeta'
+    MaterialCreateRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: 上传的原始资料文件。
+        title:
+          type: string
+          description: 资料标题；不传时默认使用原始文件名。
+        description:
+          type: string
+        language:
+          type: string
+          example: zh-CN
+        versionLabel:
+          type: string
+          example: v1.0
+        tags:
+          type: array
+          items:
+            type: string
+        sourceType:
+          type: string
+          enum:
+          - UPLOAD
+          default: UPLOAD
+          description: 当前阶段仅支持 UPLOAD。
+        materialType:
+          type: string
+          enum:
+          - PDF
+          - DOCX
+          - PPTX
+          - IMAGE
+          - AUDIO
+          - VIDEO
+          description: 可选；不传时由文件名和 MIME 类型推断。
+      required:
+      - file
+    MaterialUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        language:
+          type: string
+        versionLabel:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+    AccessLink:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          example: https://oss-example.oss-cn-shanghai.aliyuncs.com/obj?Signature=xxx
+        method:
+          type: string
+          enum:
+          - GET
+          example: GET
+        provider:
+          type: string
+          example: mock
+        accessType:
+          type: string
+          example: PRESIGNED_URL
+        expireAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - url
+      - method
+      - expiresAt
+    FragmentAnchor:
+      type: object
+      properties:
+        anchorType:
+          type: string
+          enum:
+          - PAGE_PARAGRAPH
+          - HEADING_PARAGRAPH
+          - SLIDE_BLOCK
+          - OCR_BLOCK
+          - AUDIO_SEGMENT
+          - VIDEO_SEGMENT
+          example: PAGE_PARAGRAPH
+        locationLabel:
+          type: string
+          example: 第 3 页 第 2 段
+        pageNumber:
+          type: integer
+          example: 3
+        slideNumber:
+          type: integer
+          example: 0
+        headingPath:
+          type: array
+          items:
+            type: string
+          example:
+          - 第一单元
+          - 古代诗歌四首
+        paragraphIndex:
+          type: integer
+          example: 2
+        blockIndex:
+          type: integer
+          example: 0
+        timestampStartMs:
+          type: integer
+          example: 0
+        timestampEndMs:
+          type: integer
+          example: 0
+      required:
+      - anchorType
+      - locationLabel
+    FragmentSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: frag_1001
+        projectId:
+          type: string
+          example: proj_1001
+        materialId:
+          type: string
+          example: mat_1001
+        parseJobId:
+          type: string
+          example: pj_1001
+        sourceType:
+          type: string
+          example: PDF
+        sequenceNo:
+          type: integer
+          example: 1
+        materialTitle:
+          type: string
+          example: 部编版七年级语文第一单元教材.pdf
+        fragmentType:
+          type: string
+          enum:
+          - TITLE
+          - PARAGRAPH
+          - TABLE
+          - LIST
+          - OCR_TEXT
+          - SLIDE_NOTE
+          - AUDIO_TRANSCRIPT
+          - VIDEO_TRANSCRIPT
+          example: PARAGRAPH
+        anchor:
+          $ref: '#/components/schemas/FragmentAnchor'
+        anchorJson:
+          type: string
+          example: '{"page":1,"paragraph":2}'
+        snippet:
+          type: string
+          example: 古诗教学应突出诵读、意象分析与情感体验。
+        score:
+          type: number
+          format: float
+          example: 0.964
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - projectId
+      - materialId
+      - fragmentType
+      - anchor
+      - snippet
+      - createdAt
+    FragmentDetail:
+      allOf:
+      - $ref: '#/components/schemas/FragmentSummary'
+      - type: object
+        properties:
+          contentText:
+            type: string
+            example: 古诗教学应突出诵读、意象分析与情感体验，注意引导学生理解作品情境。
+          contentSummary:
+            type: string
+            example: 古诗教学应突出诵读、意象分析与情感体验。
+          tokenCount:
+            type: integer
+            example: 128
+          keywords:
+            type: array
+            items:
+              type: string
+            example:
+            - 诵读
+            - 意象
+            - 情感体验
+          metadata:
+            type: object
+            properties:
+              speaker:
+                type: string
+              ocrConfidence:
+                type: number
+                format: float
+                example: 0.93
+              language:
+                type: string
+                example: zh-CN
+    FragmentExportRequest:
+      type: object
+      properties:
+        format:
+          type: string
+          enum:
+          - txt
+          - json
+          example: json
+        materialIds:
+          type: array
+          items:
+            type: string
+          example:
+          - mat_1001
+          - mat_1002
+        fragmentIds:
+          type: array
+          items:
+            type: string
+          example:
+          - frag_2001
+          - frag_2002
+        fileName:
+          type: string
+          example: lesson-fragments
+          description: 可选自定义文件名。服务端会自动清洗非法字符并补足扩展名。
+        includeMetadata:
+          type: boolean
+          default: true
+          description: 仅对 json 导出有效。false 时省略 materials 和每条 fragment 的 anchor 元信息。
+      required:
+      - format
+    FragmentExportResult:
+      type: object
+      properties:
+        fileName:
+          type: string
+          example: lesson-fragments.json
+        mimeType:
+          type: string
+          example: application/json
+        fileSize:
+          type: integer
+          format: int64
+          example: 12548
+        storageKey:
+          type: string
+          example: projects/proj_1001/exports/exp_a1b2c3d4/lesson-fragments.json
+        accessLink:
+          type: string
+          format: uri
+          example: https://teaching-agent-materials.oss-cn-hangzhou.aliyuncs.com/projects/proj_1001/exports/exp_a1b2c3d4/lesson-fragments.json?Expires=1774896686&OSSAccessKeyId=xxx&Signature=xxx
+        expiresAt:
+          type: string
+          format: date-time
+          example: '2026-03-30T18:00:00Z'
+      required:
+      - fileName
+      - mimeType
+      - fileSize
+      - storageKey
+      - accessLink
+      - expiresAt
+    ParseJobOptions:
+      type: object
+      properties:
+        enableOcr:
+          type: boolean
+          default: true
+        enableTranscription:
+          type: boolean
+          default: true
+        preserveStructure:
+          type: boolean
+          default: true
+        chunkSize:
+          type: integer
+          example: 500
+          description: 文本分块大小，单位字符。
+        chunkOverlap:
+          type: integer
+          example: 50
+          description: 分块重叠大小，单位字符。
+    ParseJobCreateRequest:
+      type: object
+      properties:
+        materialIds:
+          type: array
+          items:
+            type: string
+          example:
+          - mat_1001
+          - mat_1002
+        parseMode:
+          type: string
+          enum:
+          - AUTO
+          - STRUCTURE_FIRST
+          - OCR_ENHANCED
+          - MEDIA_TRANSCRIPTION
+          default: AUTO
+        options:
+          $ref: '#/components/schemas/ParseJobOptions'
+      required:
+      - materialIds
+    ParseJobUpdateRequest:
+      type: object
+      properties:
+        desiredStatus:
+          type: string
+          enum:
+          - CANCELED
+          example: CANCELED
+      required:
+      - desiredStatus
+    ParseJobResultSummary:
+      type: object
+      properties:
+        totalMaterials:
+          type: integer
+          example: 2
+        succeededMaterials:
+          type: integer
+          example: 2
+        failedMaterials:
+          type: integer
+          example: 0
+        totalFragments:
+          type: integer
+          example: 214
+        totalCharacters:
+          type: integer
+          example: 52218
+    ParseJob:
+      type: object
+      properties:
+        id:
+          type: string
+          example: pj_1001
+        projectId:
+          type: string
+          example: proj_1001
+        materialIds:
+          type: array
+          items:
+            type: string
+        parseMode:
+          type: string
+          enum:
+          - AUTO
+          - STRUCTURE_FIRST
+          - OCR_ENHANCED
+          - MEDIA_TRANSCRIPTION
+          example: AUTO
+        status:
+          type: string
+          enum:
+          - PENDING
+          - RUNNING
+          - SUCCEEDED
+          - FAILED
+          - PARTIAL_SUCCESS
+          - CANCELED
+          example: RUNNING
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 65
+        stage:
+          type: string
+          example: OCR_PROCESSING
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        errorMessage:
+          type: string
+        resultSummary:
+          $ref: '#/components/schemas/ParseJobResultSummary'
+      required:
+      - id
+      - projectId
+      - materialIds
+      - parseMode
+      - status
+      - progress
+      - createdAt
+    TranscriptionConnectionInfo:
+      type: object
+      properties:
+        protocol:
+          type: string
+          enum:
+          - WEBSOCKET
+          example: WEBSOCKET
+        endpoint:
+          type: string
+          format: uri
+          example: wss://api.example.com/api/v1/transcription-gateway/ws
+        sessionToken:
+          type: string
+          example: trs_xxx
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - protocol
+      - endpoint
+      - sessionToken
+      - expiresAt
+    TranscriptionSessionCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          example: 课堂实时口述转写
+        language:
+          type: string
+          example: zh-CN
+        audioFormat:
+          type: string
+          enum:
+          - PCM
+          - WAV
+          - OPUS
+          default: PCM
+        sampleRate:
+          type: integer
+          enum:
+          - 8000
+          - 16000
+          default: 16000
+        enableTimestamps:
+          type: boolean
+          default: true
+        enablePunctuation:
+          type: boolean
+          default: true
+        enableVad:
+          type: boolean
+          default: true
+        hotWords:
+          type: array
+          items:
+            type: string
+          example:
+          - 文言文
+          - 背诵
+          - 意象
+      required:
+      - language
+    TranscriptionFromAudioRequest:
+      type: object
+      properties:
+        audioStoragePath:
+          type: string
+          example: projects/proj_1001/materials/mat_audio_1001/original.wav
+          description: 已上传到对象存储的音频对象路径。
+        sourceMaterialId:
+          type: string
+          example: mat_audio_1001
+          description: 对应的源 material ID。
+        parseJobId:
+          type: string
+          nullable: true
+          example: pj_1001
+          description: 如该音频来自某次 parse 任务，可回填 parseJobId。
+        language:
+          type: string
+          nullable: true
+          example: zh
+          description: 可选语言覆盖值；为空时由服务端使用默认语言配置。
+      required:
+      - audioStoragePath
+      - sourceMaterialId
+    RealtimeTranscriptionSessionRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          nullable: true
+          example: 课堂实时口述转写
+        sourceMaterialId:
+          type: string
+          nullable: true
+          example: mat_audio_1001
+        parseJobId:
+          type: string
+          nullable: true
+          example: pj_1001
+        language:
+          type: string
+          nullable: true
+          example: zh
+        enableTimestamps:
+          type: boolean
+          nullable: true
+          example: true
+        enablePunctuation:
+          type: boolean
+          nullable: true
+          example: true
+        enableVad:
+          type: boolean
+          nullable: true
+          example: true
+        hotWords:
+          type: array
+          items:
+            type: string
+          nullable: true
+        audioFormat:
+          type: string
+          nullable: true
+          example: pcm
+        sampleRate:
+          type: integer
+          nullable: true
+          example: 16000
+    RealtimeTranscriptionStartMessage:
+      type: object
+      description: 发送到 `/app/transcribe/start` 的消息体。可传 `sessionId` 进入已有会话，或传 `projectId` 让服务端即时创建会话。
+      properties:
+        sessionId:
+          type: string
+          nullable: true
+          example: trs_1001
+        projectId:
+          type: string
+          nullable: true
+          example: proj_1001
+        sourceMaterialId:
+          type: string
+          nullable: true
+          example: mat_audio_1001
+        parseJobId:
+          type: string
+          nullable: true
+          example: pj_1001
+        title:
+          type: string
+          nullable: true
+          example: 课堂实时口述转写
+        language:
+          type: string
+          nullable: true
+          example: zh
+        enableTimestamps:
+          type: boolean
+          nullable: true
+          example: true
+        enablePunctuation:
+          type: boolean
+          nullable: true
+          example: true
+        enableVad:
+          type: boolean
+          nullable: true
+          example: true
+        hotWords:
+          type: array
+          nullable: true
+          items:
+            type: string
+        audioFormat:
+          type: string
+          nullable: true
+          example: WAV
+        sampleRate:
+          type: integer
+          nullable: true
+          example: 16000
+    RealtimeTranscriptionAudioMessage:
+      type: object
+      description: 发送到 `/app/transcribe/audio` 的消息体，`audioBase64` 为 Base64 编码后的音频字节。
+      properties:
+        sessionId:
+          type: string
+          example: trs_1001
+        audioBase64:
+          type: string
+          example: UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=
+      required:
+      - sessionId
+      - audioBase64
+    RealtimeTranscriptionStopMessage:
+      type: object
+      description: 发送到 `/app/transcribe/stop` 的消息体。
+      properties:
+        sessionId:
+          type: string
+          example: trs_1001
+      required:
+      - sessionId
+    TranscriptionResultSummary:
+      type: object
+      properties:
+        segmentCount:
+          type: integer
+          example: 43
+        characterCount:
+          type: integer
+          example: 1680
+    TranscriptionSessionSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: trs_1001
+        projectId:
+          type: string
+          example: proj_1001
+        sourceMaterialId:
+          type: string
+          nullable: true
+          example: mat_audio_1001
+        parseJobId:
+          type: string
+          nullable: true
+          example: pj_1001
+        title:
+          type: string
+          example: 课堂实时口述转写
+        status:
+          type: string
+          enum:
+          - CREATED
+          - CONNECTING
+          - RUNNING
+          - COMPLETED
+          - FAILED
+          - CLOSED
+          example: RUNNING
+        language:
+          type: string
+          example: zh-CN
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - projectId
+      - status
+      - language
+      - createdAt
+    TranscriptionSessionDetail:
+      allOf:
+      - $ref: '#/components/schemas/TranscriptionSessionSummary'
+      - type: object
+        properties:
+          audioFormat:
+            type: string
+            enum:
+            - UNKNOWN
+            - PCM
+            - WAV
+            - MP3
+            - AAC
+            - FLAC
+            - OGG
+            - M4A
+            - MP4
+            - AMR
+            - WEBM
+            - OPUS
+            example: WAV
+          sampleRate:
+            type: integer
+            example: 16000
+          enableTimestamps:
+            type: boolean
+            example: true
+          enablePunctuation:
+            type: boolean
+            example: true
+          enableVad:
+            type: boolean
+            example: true
+          hotWords:
+            type: array
+            items:
+              type: string
+          connectionInfo:
+            $ref: '#/components/schemas/TranscriptionConnectionInfo'
+          resultSummary:
+            type: object
+            properties:
+              segmentCount:
+                type: integer
+                example: 43
+              characterCount:
+                type: integer
+                example: 1680
+    AudioTranscriptionResult:
+      type: object
+      properties:
+        transcriptText:
+          type: string
+          example: 红黑树的学习难点不在于背诵五条规则。
+        audioStoragePath:
+          type: string
+          example: projects/proj_1001/transcription/uploaded/audio.wav
+        session:
+          $ref: '#/components/schemas/TranscriptionSessionDetail'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/TranscriptSegment'
+      required:
+      - transcriptText
+      - audioStoragePath
+      - session
+      - segments
+    RealtimeTranscriptionSession:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          example: trs_1001
+        status:
+          type: string
+          enum:
+          - CREATED
+          - CONNECTING
+          - RUNNING
+          - COMPLETED
+          - FAILED
+          - CLOSED
+          example: CREATED
+        projectId:
+          type: string
+          example: proj_1001
+        sourceMaterialId:
+          type: string
+          nullable: true
+          example: mat_audio_1001
+        parseJobId:
+          type: string
+          nullable: true
+          example: pj_1001
+        wsUrl:
+          type: string
+          example: /ws/transcribe
+        ackDestination:
+          type: string
+          example: /user/queue/transcribe/acks
+        resultDestination:
+          type: string
+          example: /topic/transcription-sessions/trs_1001
+        language:
+          type: string
+          nullable: true
+          example: zh
+        connectionInfo:
+          $ref: '#/components/schemas/TranscriptionConnectionInfo'
+        resultSummary:
+          type: object
+          properties:
+            segmentCount:
+              type: integer
+              example: 0
+            characterCount:
+              type: integer
+              example: 0
+      required:
+      - sessionId
+      - status
+      - projectId
+      - wsUrl
+      - ackDestination
+      - resultDestination
+    RealtimeTranscriptionUpdate:
+      type: object
+      description: 服务端推送到 `resultDestination` 的实时增量转写结果。
+      properties:
+        sessionId:
+          type: string
+          example: trs_1001
+        status:
+          type: string
+          enum:
+          - CONNECTING
+          - RUNNING
+          - COMPLETED
+          - FAILED
+          - CLOSED
+          example: RUNNING
+        message:
+          type: string
+          example: 已收到增量识别结果
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/TranscriptSegment'
+        resultSummary:
+          $ref: '#/components/schemas/TranscriptionResultSummary'
+      required:
+      - sessionId
+      - status
+      - message
+      - segments
+      - resultSummary
+    RealtimeTranscriptionError:
+      type: object
+      description: 服务端推送到 `/user/queue/transcribe/errors` 的错误消息。
+      properties:
+        sessionId:
+          type: string
+          nullable: true
+          example: trs_1001
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: audioBase64 非法
+      required:
+      - code
+      - message
+    TranscriptSegment:
+      type: object
+      properties:
+        id:
+          type: string
+          example: seg_1001
+        sessionId:
+          type: string
+          example: trs_1001
+        sequenceNo:
+          type: integer
+          example: 1
+        startMs:
+          type: integer
+          example: 0
+        endMs:
+          type: integer
+          example: 3600
+        text:
+          type: string
+          example: 今天我们来学习第一首古诗。
+        isFinal:
+          type: boolean
+          example: true
+        confidence:
+          type: number
+          format: float
+          example: 0.98
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - sessionId
+      - sequenceNo
+      - startMs
+      - endMs
+      - text
+      - isFinal
+      - createdAt
+    GenerationSourceSelection:
+      type: object
+      description: generation 选材输入。显式 fragmentIds 优先；若未传 fragmentIds 但传了 materialIds + keyword，则会在指定资料范围内召回 fragment；sourceSelection 为空或解析后无有效来源时返回 422。
+      properties:
+        mode:
+          type: string
+          example: UPLOAD
+          description: 兼容上传型生成任务时可传 UPLOAD。
+        selectionMode:
+          type: string
+          example: UPLOAD
+        materialIds:
+          type: array
+          items:
+            type: string
+          example:
+          - mat_1001
+          - mat_1002
+        fragmentIds:
+          type: array
+          items:
+            type: string
+          example:
+          - frag_1001
+          - frag_1002
+        transcriptionSessionIds:
+          type: array
+          items:
+            type: string
+          example:
+          - trs_1001
+        transcriptSegmentIds:
+          type: array
+          items:
+            type: string
+          example:
+          - seg_1001
+          - seg_1002
+        keyword:
+          type: string
+          example: 古诗导入与诵读方法
+          description: 与 materialIds 组合时可触发 fragment 关键词召回。
+        retrievalQuery:
+          type: string
+          example: 古诗导入与诵读方法
+        maxFragments:
+          type: integer
+          example: 20
+        includeTranscript:
+          type: boolean
+          default: false
+          description: 为 true 时会把解析出的 transcript 内容并入 generation 输入上下文。
+        includeReferenceMaterial:
+          type: boolean
+          default: false
+          description: 为 true 时会在 selection summary 中标记引用资料已纳入输入。
+        citationMode:
+          type: string
+          enum:
+          - NONE
+          - APPENDIX
+          default: APPENDIX
+    GenerationSelectionSummary:
+      type: object
+      properties:
+        materialIds:
+          type: array
+          items:
+            type: string
+        fragmentIds:
+          type: array
+          items:
+            type: string
+        transcriptionSessionIds:
+          type: array
+          items:
+            type: string
+        transcriptSegmentIds:
+          type: array
+          items:
+            type: string
+        includeTranscript:
+          type: boolean
+        includeReferenceMaterial:
+          type: boolean
+        keywordRecallUsed:
+          type: boolean
+        keyword:
+          type: string
+        materialCount:
+          type: integer
+        fragmentCount:
+          type: integer
+        transcriptCount:
+          type: integer
+        totalSourceCount:
+          type: integer
+        warnings:
+          type: array
+          items:
+            type: string
+        resolutionMode:
+          type: string
+          example: KEYWORD_RECALL
+        searchBackend:
+          type: string
+          example: DB_FALLBACK
+    GenerationContentProfile:
+      type: object
+      properties:
+        lessonTitle:
+          type: string
+          example: 古代诗歌四首导学课
+        chapterTitle:
+          type: string
+          example: 第一单元
+        subject:
+          type: string
+          example: 语文
+        gradeLevel:
+          type: string
+          example: 七年级
+        audience:
+          type: string
+          example: 初一学生
+        durationMinutes:
+          type: integer
+          example: 45
+        language:
+          type: string
+          example: zh-CN
+        teachingObjectives:
+          type: array
+          items:
+            type: string
+          example:
+          - 掌握重点意象
+          - 理解情感表达
+        keyPoints:
+          type: array
+          items:
+            type: string
+          example:
+          - 诵读节奏
+          - 意象分析
+        difficultyPoints:
+          type: array
+          items:
+            type: string
+          example:
+          - 诗歌情感把握
+      required:
+      - lessonTitle
+      - subject
+    GenerationRenderOptions:
+      type: object
+      properties:
+        themeName:
+          type: string
+          example: default-education
+        pageCount:
+          type: integer
+          example: 12
+        includeCover:
+          type: boolean
+          default: true
+        includeAgenda:
+          type: boolean
+          default: true
+        includeSummary:
+          type: boolean
+          default: true
+        includeExercises:
+          type: boolean
+          default: false
+        includeInteractiveResources:
+          type: boolean
+          default: false
+        includeAnimations:
+          type: boolean
+          default: false
+        exportFormats:
+          type: array
+          items:
+            type: string
+            enum:
+            - PDF
+            - DOCX
+            - MARKDOWN
+            - HTML
+          example:
+          - PDF
+    GenerationJobCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          example: 古代诗歌四首课件生成任务
+        outputType:
+          type: string
+          enum:
+          - COURSEWARE
+          example: COURSEWARE
+        contentProfile:
+          $ref: '#/components/schemas/GenerationContentProfile'
+        sourceSelection:
+          $ref: '#/components/schemas/GenerationSourceSelection'
+        renderOptions:
+          $ref: '#/components/schemas/GenerationRenderOptions'
+      required:
+      - title
+      - outputType
+      - contentProfile
+      - sourceSelection
+    GenerationSourceCreateRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: 源文件本体；不传时会按当前生成任务的 outputType 自动加载系统默认文件。
+        sourceType:
+          type: string
+          description: 源文件类型，需与 outputType 匹配；不传时会根据 outputType 和文件扩展名自动推断。若未上传 file，则会自动切换到对应默认文件的 sourceType。
+          enum:
+          - COURSEWARE_MARKDOWN
+          - COURSEWARE_DECK_JSON
+          - GAME_SPEC_JSON
+          - GAME_HTML
+          - ANIMATION_SPEC_JSON
+          - ANIMATION_HTML
+          - COURSEWARE_OUTLINE_JSON
+          - TEMPLATE_ASSET_ZIP
+          example: COURSEWARE_DECK_JSON
+        fileName:
+          type: string
+          example: courseware-deck.json
+        versionNo:
+          type: integer
+          minimum: 1
+          default: 1
+        checksum:
+          type: string
+          example: 9d5ed678fe57bcca610140957afab571
+        note:
+          type: string
+          example: AI 同学首轮源文件
+        autoStartRender:
+          type: boolean
+          default: true
+    GenerationJobUpdateRequest:
+      type: object
+      description: 当前仅用于取消生成任务，desiredStatus 仅支持 CANCELED。
+      properties:
+        desiredStatus:
+          type: string
+          enum:
+          - CANCELED
+          example: CANCELED
+      required:
+      - desiredStatus
+    GenerationJobSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: gj_1001
+        projectId:
+          type: string
+          example: proj_1001
+        jobType:
+          type: string
+          enum:
+          - SLIDE_DECK
+          example: SLIDE_DECK
+        title:
+          type: string
+          example: 古代诗歌四首课件生成任务
+        outputType:
+          type: string
+          enum:
+          - COURSEWARE
+          example: COURSEWARE
+        status:
+          type: string
+          enum:
+          - PENDING
+          - RUNNING
+          - SUCCEEDED
+          - FAILED
+          - CANCELED
+          example: RUNNING
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 80
+        artifactCount:
+          type: integer
+          example: 1
+        resultSummary:
+          type: string
+          example: waiting-for-source
+        createdBy:
+          type: string
+          example: usr_1001
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - projectId
+      - title
+      - outputType
+      - status
+      - progress
+      - artifactCount
+      - createdAt
+    GenerationJobDetail:
+      allOf:
+      - $ref: '#/components/schemas/GenerationJobSummary'
+      - type: object
+        properties:
+          requestPayload:
+            type: string
+          contentProfile:
+            $ref: '#/components/schemas/GenerationContentProfile'
+          sourceSelection:
+            $ref: '#/components/schemas/GenerationSourceSelection'
+          selectionSummary:
+            $ref: '#/components/schemas/GenerationSelectionSummary'
+          renderOptions:
+            $ref: '#/components/schemas/GenerationRenderOptions'
+          errorMessage:
+            type: string
+    GenerationSourceSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: gsrc_1001
+        projectId:
+          type: string
+          example: proj_1001
+        generationJobId:
+          type: string
+          example: gj_1001
+        sourceType:
+          type: string
+          enum:
+          - COURSEWARE_MARKDOWN
+          - COURSEWARE_DECK_JSON
+          - GAME_SPEC_JSON
+          - GAME_HTML
+          - ANIMATION_SPEC_JSON
+          - ANIMATION_HTML
+          - COURSEWARE_OUTLINE_JSON
+          - TEMPLATE_ASSET_ZIP
+          example: COURSEWARE_DECK_JSON
+        fileName:
+          type: string
+          example: courseware-deck.json
+        mimeType:
+          type: string
+          example: text/html
+        fileSize:
+          type: integer
+          example: 20480
+        versionNo:
+          type: integer
+          example: 1
+        checksum:
+          type: string
+          example: 9d5ed678fe57bcca610140957afab571
+        storageProvider:
+          type: string
+          example: mock
+        storageKey:
+          type: string
+          example: projects/proj_1001/generation-jobs/gj_1001/sources/gsrc_1001/v1/courseware-deck.json
+        status:
+          type: string
+          enum:
+          - UPLOADED
+          - PROCESSING
+          - PROCESSED
+          - FAILED
+          example: UPLOADED
+        note:
+          type: string
+          example: AI 同学首轮源文件
+        createdBy:
+          type: string
+          example: usr_1001
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - projectId
+      - generationJobId
+      - sourceType
+      - fileName
+      - mimeType
+      - fileSize
+      - versionNo
+      - storageProvider
+      - storageKey
+      - status
+      - createdBy
+      - createdAt
+      - updatedAt
+    GenerationSourceDetail:
+      allOf:
+      - $ref: '#/components/schemas/GenerationSourceSummary'
+    ArtifactSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: art_1001
+        projectId:
+          type: string
+          example: proj_1001
+        generationJobId:
+          type: string
+          example: gj_1001
+        artifactType:
+          type: string
+          enum:
+          - COURSEWARE_PPTX
+          - COURSEWARE_SVG_PAGES
+          - COURSEWARE_PDF
+          - COURSEWARE_HTML
+          - COURSEWARE_MARKDOWN
+          example: COURSEWARE_PPTX
+        fileName:
+          type: string
+          example: 古代诗歌四首导学课件.pdf
+        mimeType:
+          type: string
+          example: application/pdf
+        fileSize:
+          type: integer
+          example: 2541871
+        versionNo:
+          type: integer
+          example: 1
+        storageProvider:
+          type: string
+          example: mock
+        storageKey:
+          type: string
+          example: projects/proj_1001/generation-jobs/gj_1001/artifacts/art_1001/courseware.pptx
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - projectId
+      - generationJobId
+      - artifactType
+      - fileName
+      - mimeType
+      - fileSize
+      - versionNo
+      - storageProvider
+      - storageKey
+      - createdAt
+    ArtifactDetail:
+      allOf:
+      - $ref: '#/components/schemas/ArtifactSummary'
+      - type: object
+        properties:
+          checksum:
+            type: string
+            example: 9d5ed678fe57bcca610140957afab571
+          previewSupported:
+            type: boolean
+            example: true
+    InteractiveResourceType:
+      type: string
+      enum:
+      - H5P_GAME
+      - RIVE_ANIMATION
+      - EXTERNAL_INTERACTIVE
+      - EXTERNAL_ANIMATION
+    InteractiveSourcePlatform:
+      type: string
+      enum:
+      - H5P
+      - RIVE
+      - EXTERNAL
+    InteractiveResourceStatus:
+      type: string
+      enum:
+      - DRAFT
+      - ACTIVE
+      - ARCHIVED
+      - DISABLED
+    InteractiveResourceSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: ir_1001
+        projectId:
+          type: string
+          example: proj_1001
+        resourceType:
+          $ref: '#/components/schemas/InteractiveResourceType'
+          example: H5P_GAME
+        title:
+          type: string
+          example: 古诗意象配对练习
+        description:
+          type: string
+          example: 课后巩固互动练习
+        coverImageUrl:
+          type: string
+          format: uri
+          example: https://cdn.example.com/resource-cover.png
+        previewUrl:
+          type: string
+          format: uri
+          example: https://preview.example.com/resources/ir_1001
+        sourcePlatform:
+          $ref: '#/components/schemas/InteractiveSourcePlatform'
+          example: H5P
+        status:
+          $ref: '#/components/schemas/InteractiveResourceStatus'
+          example: ACTIVE
+        tags:
+          type: array
+          items:
+            type: string
+          example:
+          - 课堂互动
+          - 课后练习
+        metadata:
+          type: object
+          additionalProperties: true
+          example:
+            contentType: practice
+            estimatedDuration: 300
+        createdBy:
+          type: string
+          example: usr_1001
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - projectId
+      - resourceType
+      - title
+      - sourcePlatform
+      - status
+      - createdBy
+      - createdAt
+      - updatedAt
+    InteractiveResourceDetail:
+      allOf:
+      - $ref: '#/components/schemas/InteractiveResourceSummary'
+      - type: object
+        properties:
+          launchUrl:
+            type: string
+            format: uri
+            example: https://h5p.example.com/content/123
+            description: 正式访问入口；resource access-link 在无托管 PRIMARY 文件时优先使用该字段。
+          previewMode:
+            $ref: '#/components/schemas/PreviewMode'
+          previewSupported:
+            type: boolean
+            example: true
+          previewAspectRatio:
+            type: string
+            example: 16:9
+          previewTitle:
+            type: string
+            example: 预览标题
+          previewDescription:
+            type: string
+            example: 预览描述
+          embedAllowed:
+            type: boolean
+            example: false
+          launchInNewTab:
+            type: boolean
+            example: true
+    InteractiveResourceCreateRequest:
+      type: object
+      properties:
+        resourceType:
+          $ref: '#/components/schemas/InteractiveResourceType'
+        title:
+          type: string
+          example: 古诗意象配对练习
+        description:
+          type: string
+        coverImageUrl:
+          type: string
+          format: uri
+        launchUrl:
+          type: string
+          format: uri
+          description: 正式访问入口；可为空，但若资源无托管 PRIMARY 文件且也无历史 accessUrl，则 ACTIVE 状态下无法生成 access-link。
+        previewUrl:
+          type: string
+          format: uri
+          description: 预览入口，不等同于正式启动入口。
+        previewMode:
+          $ref: '#/components/schemas/PreviewMode'
+        previewSupported:
+          type: boolean
+        previewAspectRatio:
+          type: string
+          example: 16:9
+        previewTitle:
+          type: string
+        previewDescription:
+          type: string
+        embedAllowed:
+          type: boolean
+        launchInNewTab:
+          type: boolean
+        sourcePlatform:
+          $ref: '#/components/schemas/InteractiveSourcePlatform'
+          description: H5P / RIVE / EXTERNAL，表示资源来源平台而不是渲染运行时。
+        tags:
+          type: array
+          items:
+            type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        status:
+          $ref: '#/components/schemas/InteractiveResourceStatus'
+          default: DRAFT
+      required:
+      - resourceType
+      - title
+      - sourcePlatform
+    InteractiveResourceUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        coverImageUrl:
+          type: string
+          format: uri
+        launchUrl:
+          type: string
+          format: uri
+        previewUrl:
+          type: string
+          format: uri
+        previewMode:
+          $ref: '#/components/schemas/PreviewMode'
+        previewSupported:
+          type: boolean
+        previewAspectRatio:
+          type: string
+          example: 16:9
+        previewTitle:
+          type: string
+        previewDescription:
+          type: string
+        embedAllowed:
+          type: boolean
+        launchInNewTab:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/InteractiveResourceStatus'
+        tags:
+          type: array
+          items:
+            type: string
+        metadata:
+          type: object
+          additionalProperties: true
+    InteractiveResourceFileRole:
+      type: string
+      enum:
+      - PRIMARY
+      - PREVIEW
+      - COVER
+      - ATTACHMENT
+    InteractiveResourceFileSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: irf_1001
+        projectId:
+          type: string
+          example: proj_1001
+        resourceId:
+          type: string
+          example: ir_1001
+        fileRole:
+          $ref: '#/components/schemas/InteractiveResourceFileRole'
+        originalFileName:
+          type: string
+          example: interactive.h5p
+        storedFileName:
+          type: string
+          example: interactive.h5p
+        mimeType:
+          type: string
+          example: application/zip
+        fileSize:
+          type: integer
+          format: int64
+          example: 102400
+        storageProvider:
+          type: string
+          example: mock
+        storageKey:
+          type: string
+          example: projects/proj_1001/interactive-resources/ir_1001/files/irf_1001/v1/interactive.h5p
+        checksum:
+          type: string
+          example: 9d5ed678fe57bcca610140957afab571
+        versionNo:
+          type: integer
+          example: 1
+        isActive:
+          type: boolean
+          example: true
+        note:
+          type: string
+          example: 首次上传主文件
+        createdBy:
+          type: string
+          example: usr_1001
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - projectId
+      - resourceId
+      - fileRole
+      - originalFileName
+      - storedFileName
+      - mimeType
+      - fileSize
+      - storageProvider
+      - storageKey
+      - versionNo
+      - isActive
+      - createdBy
+      - createdAt
+      - updatedAt
+    InteractiveResourceFileDetail:
+      allOf:
+      - $ref: '#/components/schemas/InteractiveResourceFileSummary'
+    InteractiveResourceFileUploadRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        fileRole:
+          $ref: '#/components/schemas/InteractiveResourceFileRole'
+        versionNo:
+          type: integer
+          minimum: 1
+        checksum:
+          type: string
+        activate:
+          type: boolean
+          default: true
+        note:
+          type: string
+      required:
+      - file
+      - fileRole
+    PreviewMode:
+      type: string
+      enum:
+      - NONE
+      - IFRAME
+      - REDIRECT
+      - DOWNLOAD
+    InteractiveResourcePreviewConfig:
+      type: object
+      properties:
+        resourceId:
+          type: string
+          example: ir_1001
+        resourceType:
+          $ref: '#/components/schemas/InteractiveResourceType'
+        previewSupported:
+          type: boolean
+          example: true
+        previewMode:
+          $ref: '#/components/schemas/PreviewMode'
+        embedAllowed:
+          type: boolean
+          example: false
+        previewUrl:
+          type: string
+          format: uri
+          example: https://preview.example.com/resources/ir_1001
+        accessLink:
+          $ref: '#/components/schemas/AccessLink'
+        coverImageUrl:
+          type: string
+          format: uri
+          example: https://cdn.example.com/resource-cover.png
+        previewAspectRatio:
+          type: string
+          example: 16:9
+        launchInNewTab:
+          type: boolean
+          example: true
+        title:
+          type: string
+          example: 互动预览标题
+        description:
+          type: string
+          example: 互动预览描述
+        metadata:
+          type: object
+          additionalProperties: true
+      required:
+      - resourceId
+      - resourceType
+      - previewSupported
+      - previewMode
+      - embedAllowed
+      - launchInNewTab
+      - title
+    HealthStatus:
+      type: object
+      properties:
+        service:
+          type: string
+          example: teaching-backend
+        status:
+          type: string
+          enum:
+          - UP
+          - DEGRADED
+          - DOWN
+          example: UP
+        checkedAt:
+          type: string
+          format: date-time
+        dependencies:
+          type: object
+          properties:
+            database:
+              type: string
+              enum:
+              - UP
+              - DOWN
+              example: UP
+            redis:
+              type: string
+              enum:
+              - UP
+              - DOWN
+              example: UP
+            objectStorage:
+              type: string
+              enum:
+              - UP
+              - DOWN
+              example: UP
+            searchEngine:
+              type: string
+              enum:
+              - UP
+              - DOWN
+              example: UP
+          required:
+          - database
+          - redis
+          - objectStorage
+          - searchEngine
+      required:
+      - service
+      - status
+      - checkedAt
+      - dependencies
+    SystemCapabilities:
+      type: object
+      properties:
+        activeProfiles:
+          type: array
+          items:
+            type: string
+        demoMode:
+          type: boolean
+        providers:
+          $ref: '#/components/schemas/ProviderModes'
+        ppt:
+          $ref: '#/components/schemas/PptEnvironment'
+      required:
+      - activeProfiles
+      - demoMode
+      - providers
+      - ppt
+    ProviderModes:
+      type: object
+      properties:
+        objectStorage:
+          type: string
+          example: stub
+        search:
+          type: string
+          example: stub
+        parseEngine:
+          type: string
+          example: stub
+        pdfExtractor:
+          type: string
+          example: stub
+        generationEngine:
+          type: string
+          example: stub
+        ai:
+          type: string
+          example: mock
+        coursewareRenderer:
+          type: string
+          example: stub
+        sessionStore:
+          type: string
+          example: memory
+      required:
+      - objectStorage
+      - search
+      - parseEngine
+      - pdfExtractor
+      - generationEngine
+      - ai
+      - coursewareRenderer
+      - sessionStore
+    PptEnvironment:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - STUB
+          - READY
+          - MISSING_DEPENDENCIES
+        runningInStubMode:
+          type: boolean
+        realRendererConfigured:
+          type: boolean
+        realPptxReady:
+          type: boolean
+        coursewareRendererProvider:
+          type: string
+          example: stub
+        pptmasterBaseUrl:
+          type: string
+          nullable: true
+          example: http://localhost:8097
+        pptmasterVersion:
+          type: string
+          nullable: true
+        missingDependencies:
+          type: array
+          items:
+            type: string
+        recommendation:
+          type: string
+      required:
+      - status
+      - runningInStubMode
+      - realRendererConfigured
+      - realPptxReady
+      - coursewareRendererProvider
+      - pptmasterBaseUrl
+      - pptmasterVersion
+      - missingDependencies
+      - recommendation
+    ObjectStorageDiagnostics:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - STUB
+          - READY
+          - MISSING_CONFIGURATION
+          - DEGRADED
+        runningInStubMode:
+          type: boolean
+        configured:
+          type: boolean
+        healthy:
+          type: boolean
+        provider:
+          type: string
+          example: oss
+        endpoint:
+          type: string
+          nullable: true
+          example: oss-cn-hangzhou.aliyuncs.com
+        bucket:
+          type: string
+          nullable: true
+          example: teaching-agent-prod
+        accessLinkSupported:
+          type: boolean
+        recommendation:
+          type: string
+      required:
+      - status
+      - runningInStubMode
+      - configured
+      - healthy
+      - provider
+      - accessLinkSupported
+      - recommendation
+    MediaProcessingDiagnostics:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - STUB
+          - READY
+          - MISSING_DEPENDENCIES
+        parseEngineProvider:
+          type: string
+          example: router
+        ffmpegProvider:
+          type: string
+          example: ffmpeg
+        realFfmpegConfigured:
+          type: boolean
+        ffmpegCommand:
+          type: string
+          example: ffmpeg
+        ffmpeg:
+          $ref: '#/components/schemas/CommandCapability'
+        asrProvider:
+          type: string
+          example: funasr
+        asrApiKeyConfigured:
+          type: boolean
+        asrBaseHttpUrl:
+          type: string
+          nullable: true
+          example: https://dashscope.aliyuncs.com/api/v1
+        publicObjectStorageRequired:
+          type: boolean
+        batchAsrReady:
+          type: boolean
+        realtimeEnabled:
+          type: boolean
+        realtimeProvider:
+          type: string
+          example: dashscope
+        realtimeApiKeyConfigured:
+          type: boolean
+        realtimeBaseWebsocketUrl:
+          type: string
+          nullable: true
+          example: wss://dashscope.aliyuncs.com/api-ws/v1/inference
+        realtimeAsrReady:
+          type: boolean
+        missingDependencies:
+          type: array
+          items:
+            type: string
+        recommendation:
+          type: string
+      required:
+      - status
+      - parseEngineProvider
+      - ffmpegProvider
+      - realFfmpegConfigured
+      - ffmpegCommand
+      - ffmpeg
+      - asrProvider
+      - asrApiKeyConfigured
+      - publicObjectStorageRequired
+      - batchAsrReady
+      - realtimeEnabled
+      - realtimeProvider
+      - realtimeApiKeyConfigured
+      - realtimeAsrReady
+      - missingDependencies
+      - recommendation
+    AiDiagnostics:
+      type: object
+      description: AI provider 诊断信息。当前仅描述 mock 与 remote 两种 provider，以及 remote /health 探针的联调状态。
+      properties:
+        status:
+          type: string
+          description: 当前 AI 诊断状态。MOCK 表示当前未走远端；MISSING_CONFIGURATION 表示 remote 配置不完整；CONFIGURED 表示远端可达但未实现 /health；READY 表示 /health 返回合法 JSON；UNREACHABLE、TIMEOUT、INVALID_RESPONSE 分别表示不可达、超时或非法响应。
+          enum:
+          - MOCK
+          - MISSING_CONFIGURATION
+          - CONFIGURED
+          - READY
+          - UNREACHABLE
+          - TIMEOUT
+          - INVALID_RESPONSE
+        runningInMockMode:
+          type: boolean
+          description: 是否处于 mock provider 模式。
+        configured:
+          type: boolean
+          description: 当前 provider 所需最小配置是否齐全。
+        provider:
+          type: string
+          description: 当前实际生效的 AI provider。
+          example: mock
+        baseUrl:
+          type: string
+          nullable: true
+          description: 当前 remote AI base URL。mock 模式或未配置时可能为 null。
+          example: https://ai.example.com
+        apiKeyConfigured:
+          type: boolean
+          description: 是否已配置 AI API key。
+        timeoutMs:
+          type: integer
+          description: AI 总超时配置，单位毫秒。
+          example: 30000
+        connectTimeoutMs:
+          type: integer
+          description: AI 连接超时配置，单位毫秒。
+          example: 5000
+        readTimeoutMs:
+          type: integer
+          description: AI 读超时配置，单位毫秒。
+          example: 30000
+        healthEndpoint:
+          type: string
+          nullable: true
+          description: 当前 remote 健康探针地址，通常为 {AI_BASE_URL}/health。
+          example: https://ai.example.com/health
+        healthHttpStatus:
+          type: integer
+          nullable: true
+          description: 健康探针返回的 HTTP 状态码；mock 或未触达时可能为 null。
+          example: 200
+        ready:
+          type: boolean
+          description: 当前 AI remote 联调是否已经具备最小健康前提。
+        missing:
+          type: array
+          description: 缺失的关键配置项列表。
+          items:
+            type: string
+        detail:
+          type: string
+          nullable: true
+          description: 额外诊断说明，例如远端错误摘要、超时提示或非法响应描述。
+        recommendation:
+          type: string
+          description: 针对当前状态的建议操作。
+      required:
+      - status
+      - runningInMockMode
+      - configured
+      - ready
+      - provider
+      - apiKeyConfigured
+      - timeoutMs
+      - connectTimeoutMs
+      - readTimeoutMs
+      - missing
+      - recommendation
+    AiUnderstandingResult:
+      type: object
+      description: AI 对原始 instruction 的结构化理解结果。structuredParams 的具体字段由 AI 服务决定，但建议至少包含 intent、targetType、topic、subject、gradeLevel 等键。
+      properties:
+        success:
+          type: boolean
+          description: AI 是否成功理解该 instruction。
+          example: true
+        structuredParams:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: AI 返回的结构化参数对象；字段集合由 AI 服务定义。
+          example:
+            intent: GENERATE_COURSEWARE
+            targetType: COURSEWARE
+            topic: 荷塘月色
+            subject: 语文
+            gradeLevel: 七年级
+        resultSummary:
+          type: string
+          nullable: true
+          description: 本次理解结果摘要。
+          example: understood raw instruction into structured generation params
+        warnings:
+          type: array
+          description: 理解过程中的附加提醒。
+          items:
+            type: string
+        errorCode:
+          type: string
+          nullable: true
+          description: 理解失败时的错误码。
+          example: AI_REMOTE_UPSTREAM_ERROR
+        errorMessage:
+          type: string
+          nullable: true
+          description: 理解失败时的错误说明。
+          example: upstream understand service unavailable
+      required:
+      - success
+    CommandCapability:
+      type: object
+      properties:
+        available:
+          type: boolean
+        command:
+          type: string
+        resolvedPath:
+          type: string
+          nullable: true
+      required:
+      - available
+      - command
+    ProjectPageData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Project'
+        pageInfo:
+          $ref: '#/components/schemas/Pagination'
+      required:
+      - items
+      - pageInfo
+    MaterialPageData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaterialSummary'
+        pageInfo:
+          $ref: '#/components/schemas/Pagination'
+      required:
+      - items
+      - pageInfo
+    ParseJobPageData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParseJob'
+        pageInfo:
+          $ref: '#/components/schemas/Pagination'
+      required:
+      - items
+      - pageInfo
+    FragmentPageData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FragmentSummary'
+        pageInfo:
+          $ref: '#/components/schemas/Pagination'
+      required:
+      - items
+      - pageInfo
+    TranscriptionSessionPageData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TranscriptionSessionSummary'
+        pageInfo:
+          $ref: '#/components/schemas/Pagination'
+      required:
+      - items
+      - pageInfo
+    TranscriptSegmentPageData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TranscriptSegment'
+        pageInfo:
+          $ref: '#/components/schemas/Pagination'
+      required:
+      - items
+      - pageInfo
+    GenerationJobPageData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenerationJobSummary'
+        pageInfo:
+          $ref: '#/components/schemas/Pagination'
+      required:
+      - items
+      - pageInfo
+    GenerationSourcePageData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenerationSourceSummary'
+        pageInfo:
+          $ref: '#/components/schemas/Pagination'
+      required:
+      - items
+      - pageInfo
+    ArtifactPageData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactSummary'
+        pageInfo:
+          $ref: '#/components/schemas/Pagination'
+      required:
+      - items
+      - pageInfo
+    InteractiveResourcePageData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InteractiveResourceSummary'
+        pageInfo:
+          $ref: '#/components/schemas/Pagination'
+      required:
+      - items
+      - pageInfo
+    SessionTokenResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/SessionTokenBundle'
+        required:
+        - data
+    EmailVerificationCodeSendResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/EmailVerificationCodeSend'
+        required:
+        - data
+    UserProfileResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/UserProfile'
+        required:
+        - data
+    AiUnderstandingResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/AiUnderstandingResult'
+        required:
+        - data
+    OrganizationResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/Organization'
+        required:
+        - data
+    OrganizationListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            type: array
+            items:
+              $ref: '#/components/schemas/Organization'
+        required:
+        - data
+    OrganizationMemberResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/OrganizationMember'
+        required:
+        - data
+    OrganizationMemberListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            type: array
+            items:
+              $ref: '#/components/schemas/OrganizationMember'
+        required:
+        - data
+    ProjectResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/Project'
+        required:
+        - data
+    ProjectListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/ProjectPageData'
+        required:
+        - data
+    MaterialResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/MaterialDetail'
+        required:
+        - data
+    MaterialListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/MaterialPageData'
+        required:
+        - data
+    AccessLinkResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/AccessLink'
+        required:
+        - data
+    ParseJobResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/ParseJob'
+        required:
+        - data
+    ParseJobListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/ParseJobPageData'
+        required:
+        - data
+    FragmentResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/FragmentDetail'
+        required:
+        - data
+    FragmentListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/FragmentPageData'
+        required:
+        - data
+    FragmentExportResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/FragmentExportResult'
+        required:
+        - data
+    TranscriptionSessionResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/TranscriptionSessionDetail'
+        required:
+        - data
+    RealtimeTranscriptionSessionResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/RealtimeTranscriptionSession'
+        required:
+        - data
+    AudioTranscriptionResultResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/AudioTranscriptionResult'
+        required:
+        - data
+    TranscriptionSessionListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/TranscriptionSessionPageData'
+        required:
+        - data
+    TranscriptSegmentListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/TranscriptSegmentPageData'
+        required:
+        - data
+    GenerationJobResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/GenerationJobDetail'
+        required:
+        - data
+    GenerationJobListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/GenerationJobPageData'
+        required:
+        - data
+    GenerationSourceResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/GenerationSourceDetail'
+        required:
+        - data
+    GenerationSourceListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/GenerationSourcePageData'
+        required:
+        - data
+    ArtifactResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/ArtifactDetail'
+        required:
+        - data
+    ArtifactListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/ArtifactPageData'
+        required:
+        - data
+    InteractiveResourceResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/InteractiveResourceDetail'
+        required:
+        - data
+    InteractiveResourceListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/InteractiveResourcePageData'
+        required:
+        - data
+    InteractiveResourceFileResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/InteractiveResourceFileDetail'
+        required:
+        - data
+    InteractiveResourceFileListResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            type: array
+            items:
+              $ref: '#/components/schemas/InteractiveResourceFileSummary'
+        required:
+        - data
+    InteractiveResourcePreviewConfigResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/InteractiveResourcePreviewConfig'
+        required:
+        - data
+    HealthResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/HealthStatus'
+        required:
+        - data
+    SystemCapabilitiesResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/SystemCapabilities'
+        required:
+        - data
+    PptEnvironmentResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/PptEnvironment'
+        required:
+        - data
+    ObjectStorageDiagnosticsResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/ObjectStorageDiagnostics'
+        required:
+        - data
+    MediaProcessingDiagnosticsResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/MediaProcessingDiagnostics'
+        required:
+        - data
+    AiDiagnosticsResponse:
+      allOf:
+      - $ref: '#/components/schemas/SuccessEnvelope'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/AiDiagnostics'
+        required:
+        - data
+  examples:
+    BadRequestExample:
+      summary: 分页参数非法
+      value:
+        code: 40001
+        message: 请求参数格式错误
+        traceId: trace_9f8d3d2c1b6a4e6c9a3f8b1d2e4c5f7a
+        status: 400
+        errorType: BAD_REQUEST
+        path: /api/v1/projects?page=0&pageSize=200
+        timestamp: '2026-03-09T12:00:00Z'
+        errors:
+        - field: page
+          location: query
+          reason: page 必须大于等于 1
+          rejectedValue: 0
+          rule: Min(1)
+        - field: pageSize
+          location: query
+          reason: pageSize 必须位于 1 到 100 之间
+          rejectedValue: 200
+          rule: Range(1,100)
+        suggestion: 请修正分页参数后重试
+    UnauthorizedMissingTokenExample:
+      summary: 缺少访问令牌
+      value:
+        code: 40101
+        message: 未提供访问令牌
+        traceId: trace_4b7d1a8c3f5e42a9b1d2c3e4f5a6b7c8
+        status: 401
+        errorType: UNAUTHORIZED
+        path: /api/v1/projects
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请在 Authorization 请求头中携带 Bearer Token
+    UnauthorizedExpiredTokenExample:
+      summary: 令牌已过期
+      value:
+        code: 40102
+        message: 访问令牌已过期
+        traceId: trace_b6f7a8c9d0e112233445566778899001
+        status: 401
+        errorType: UNAUTHORIZED
+        path: /api/v1/users/me
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请使用 refresh token 重新获取访问令牌，或重新登录
+    ForbiddenExample:
+      summary: 无资源访问权限
+      value:
+        code: 40301
+        message: 无权访问该项目
+        traceId: trace_1d2e3f4a5b6c7d8e9f00112233445566
+        status: 403
+        errorType: FORBIDDEN
+        path: /api/v1/projects/proj_001/materials
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请确认当前账号是否为项目成员，或联系管理员分配权限
+    ProjectNotFoundExample:
+      summary: 项目不存在
+      value:
+        code: 40401
+        message: 项目不存在
+        traceId: trace_01aa22bb33cc44dd55ee66ff77889900
+        status: 404
+        errorType: NOT_FOUND
+        path: /api/v1/projects/proj_001
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请检查 projectId 是否正确，或确认项目未被删除
+    MaterialNotFoundExample:
+      summary: 资料不存在
+      value:
+        code: 40402
+        message: 资料不存在
+        traceId: trace_abc123abc123abc123abc123abc123ab
+        status: 404
+        errorType: NOT_FOUND
+        path: /api/v1/materials/mat_001
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请检查 materialId 是否正确，或确认资料未被删除
+    ParseJobNotFoundExample:
+      summary: 解析任务不存在
+      value:
+        code: 40403
+        message: 解析任务不存在
+        traceId: trace_ff00112233445566778899aabbccdde1
+        status: 404
+        errorType: NOT_FOUND
+        path: /api/v1/parse-jobs/parse_001
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请检查 parseJobId 是否正确，或确认任务记录未被清理
+    GenerationJobNotFoundExample:
+      summary: 生成任务不存在
+      value:
+        code: 40404
+        message: 生成任务不存在
+        traceId: trace_ff00112233445566778899aabbccdde2
+        status: 404
+        errorType: NOT_FOUND
+        path: /api/v1/generation-jobs/gen_001
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请检查 generationJobId 是否正确，或确认任务记录未被清理
+    ArtifactNotFoundExample:
+      summary: 产物不存在
+      value:
+        code: 40405
+        message: 产物不存在
+        traceId: trace_ff00112233445566778899aabbccdde3
+        status: 404
+        errorType: NOT_FOUND
+        path: /api/v1/artifacts/art_001
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请检查 artifactId 是否正确，或确认导出记录仍然有效
+    ConflictExample:
+      summary: 任务状态冲突
+      value:
+        code: 40901
+        message: 当前任务状态不允许执行该操作
+        traceId: trace_ccddeeff00112233445566778899aabb
+        status: 409
+        errorType: CONFLICT
+        path: /api/v1/parse-jobs/parse_001
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请先查询任务最新状态；仅在 PENDING 或 RUNNING 状态下允许取消或终止
+    ValidationErrorExample:
+      summary: 业务校验失败
+      value:
+        code: 42201
+        message: 请求数据校验失败
+        traceId: trace_99887766554433221100aabbccddeeff
+        status: 422
+        errorType: VALIDATION_ERROR
+        path: /api/v1/projects/proj_001/generation-jobs
+        timestamp: '2026-03-09T12:00:00Z'
+        errors:
+        - field: targets
+          location: body
+          reason: 至少指定一种生成目标
+          rejectedValue: []
+          rule: NotEmpty
+        - field: config.outlineMode
+          location: body
+          reason: outlineMode 仅支持 AUTO 或 MANUAL
+          rejectedValue: FREE
+          rule: Enum
+        suggestion: 请补充完整的生成配置后重试
+    PayloadTooLargeExample:
+      summary: 上传文件过大
+      value:
+        code: 41301
+        message: 上传文件超出大小限制
+        traceId: trace_1234567890abcdef1234567890abcdef
+        status: 413
+        errorType: PAYLOAD_TOO_LARGE
+        path: /api/v1/projects/proj_001/materials
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请压缩文件体积或联系管理员调整上传上限
+    UnsupportedMediaTypeExample:
+      summary: 不支持的文件格式
+      value:
+        code: 41501
+        message: 上传文件类型不受支持
+        traceId: trace_fedcba0987654321fedcba0987654321
+        status: 415
+        errorType: UNSUPPORTED_MEDIA_TYPE
+        path: /api/v1/projects/proj_001/materials
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请上传 pdf、docx、pptx、mp3、wav、mp4 等平台支持的格式
+    TooManyRequestsExample:
+      summary: 触发限流
+      value:
+        code: 42901
+        message: 请求过于频繁，请稍后重试
+        traceId: trace_11112222333344445555666677778888
+        status: 429
+        errorType: RATE_LIMITED
+        path: /api/v1/projects/proj_001/fragments
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请降低轮询频率，或在前端增加退避重试策略
+    InternalServerErrorExample:
+      summary: 系统内部异常
+      value:
+        code: 50001
+        message: 系统内部异常
+        traceId: trace_deadbeefdeadbeefdeadbeefdeadbe
+        status: 500
+        errorType: INTERNAL_ERROR
+        path: /api/v1/projects/proj_001/parse-jobs
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请记录 traceId 后联系后端排查，或稍后重试
+    ServiceUnavailableExample:
+      summary: 依赖服务不可用
+      value:
+        code: 50301
+        message: 依赖服务暂不可用
+        traceId: trace_55556666777788889999aaaabbbbcccc
+        status: 503
+        errorType: SERVICE_UNAVAILABLE
+        path: /api/v1/health
+        timestamp: '2026-03-09T12:00:00Z'
+        suggestion: 请检查对象存储、数据库、检索服务等依赖的健康状态
+  headers:
+    XTraceId:
+      description: 服务端返回的链路追踪标识。若请求头中已传入 traceId，也可与之对应，用于日志排查。
+      schema:
+        type: string
+        example: 0f5cc2a9d3d34fd2b7f65c1d8e996d72
